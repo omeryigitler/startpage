@@ -37,6 +37,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { defaultConfig, normalizeEnglishConfig, StartpageConfig } from "./startpage-config";
 import NotesModal from "./NotesModal";
 import { AppointmentSummary } from "./Appointments";
+import TaurusTicker from "./TaurusTicker";
 import { agencySectionFromHash, type AgencySection } from "./agency-model";
 
 const AgencyWorkspace = dynamic(() => import("./AgencyWorkspace"), { ssr: false });
@@ -550,6 +551,7 @@ export default function Home() {
   }
 
   return (
+    <>
     <main className={`centerOs taurusStartpage ${launched ? "is-launched" : ""} ${workspaceOpen ? "is-workspace" : ""}`}>
       <div className="centerOsGrid" />
       <div className="taurusScanlines" />
@@ -717,5 +719,7 @@ export default function Home() {
       <NotesModal open={notesOpen} canEdit={canEdit} onClose={() => setNotesOpen(false)} />
       {agencySection && <AgencyWorkspace section={agencySection} onNavigate={openAgency} onClose={closeAgency} />}
     </main>
+    <TaurusTicker visible={launched && !folderIsOpen && !notesOpen && !agencySection} />
+    </>
   );
 }

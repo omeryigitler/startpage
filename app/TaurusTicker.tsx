@@ -14,38 +14,9 @@ type TickerItem = {
   change: string;
 };
 
-export default function TaurusTicker() {
-  const [visible, setVisible] = useState(false);
+export default function TaurusTicker({ visible }: { visible: boolean }) {
   const [items, setItems] = useState<TickerItem[]>([]);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let mountObserver: MutationObserver | null = null;
-    let classObserver: MutationObserver | null = null;
-
-    const bind = () => {
-      const root = document.querySelector<HTMLElement>(".taurusStartpage");
-      if (!root) return false;
-
-      const syncVisibility = () => setVisible(root.classList.contains("is-launched"));
-      syncVisibility();
-      classObserver = new MutationObserver(syncVisibility);
-      classObserver.observe(root, { attributes: true, attributeFilter: ["class"] });
-      return true;
-    };
-
-    if (!bind()) {
-      mountObserver = new MutationObserver(() => {
-        if (bind()) mountObserver?.disconnect();
-      });
-      mountObserver.observe(document.body, { childList: true, subtree: true });
-    }
-
-    return () => {
-      mountObserver?.disconnect();
-      classObserver?.disconnect();
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,8 +86,10 @@ export default function TaurusTicker() {
     );
   }
 
+  if (!visible) return null;
+
   return (
-    <aside className={`taurusMarketTicker ${visible ? "is-visible" : ""}`} aria-label="Live market ticker">
+    <aside className="taurusMarketTicker is-visible" aria-label="Live market ticker">
       <div className="taurusTickerLabel">MARKET</div>
       <div className="taurusTickerViewport">
         {groupItems.length ? (

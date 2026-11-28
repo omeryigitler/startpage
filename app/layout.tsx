@@ -24,7 +24,6 @@ import "./taurus-standby.css";
 import "./taurus-notes-v3.css";
 import "./taurus-notes-actions-fix.css";
 import "./taurus-management.css";
-import TaurusTicker from "./TaurusTicker";
 import TaurusCommandBridge from "./TaurusCommandBridge";
 import TaurusCommandEnhancements from "./TaurusCommandEnhancements";
 
@@ -56,7 +55,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" style={brandStyle}>
       <body>
         {children}
-        <TaurusTicker />
         <TaurusCommandBridge />
         <TaurusCommandEnhancements />
       </body>
