@@ -146,5 +146,5 @@ export function googleSearchUrl(query: string) {
 }
 
 export function isAppointmentCommand(value: string) {
-  return /\b(appointments?|randevu\w*|remind\w*|hatirlat\w*|ajanda\w*)\b/i.test(normalizeCommand(value));
+  return /\b(appointments?|randevu\w*|remind\w*|hatirlat\w*|bildir\w*|ajanda\w*)\b/i.test(normalizeCommand(value));
 }
