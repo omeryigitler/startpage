@@ -5,6 +5,7 @@ import {ArrowLeft,ArrowUpRight,Bell,CalendarDays,Plus,Sparkles} from "lucide-rea
 import {appointmentApi} from "./appointments-api";
 import styles from "./appointments.module.css";
 import SchedulerSetup from "./SchedulerSetup";
+import EmailSuggestions, {type Suggestion} from "./EmailSuggestions";
 type Reminder={minutes:number;dueAt:number;state:string};
 type ConnectionHealth={ownerVerified:boolean;telegramVerified:boolean;telegramConfigured:boolean;aiConfigured:boolean;scheduler:string;lastScheduledAt?:number|null;lastScheduledSuccessAt?:number|null;lastBrowserAt?:number|null;automaticHealthy?:boolean;externalSchedulerConfigured?:boolean;lastAutomaticSource?:string|null};
 type Appointment={seriesFrequency?:string;seriesIndex?:number;id:string;title:string;date:string;time:string;startsAt:number;location:string;notes:string;status:string;reminders:Reminder[]};
@@ -28,6 +29,7 @@ export function AppointmentSummary(){
 }
 export default function Appointments(){
   const {items,error,loading,refresh}=useAppointments();
+  const [emailSuggestion,setEmailSuggestion]=useState<string|null>(null);
   const [draft,setDraft]=useState<Draft|null>(null),[tab,setTab]=useState("upcoming"),[command,setCommand]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failure,setFailure]=useState("");
   const [confirmation,setConfirmation]=useState<string|null>(null),[health,setHealth]=useState(""),[verificationCode,setVerificationCode]=useState(""),[awaitingCode,setAwaitingCode]=useState(false);
   const [schedulerHealth,setSchedulerHealth]=useState<ConnectionHealth|null>(null);
@@ -42,13 +44,14 @@ export default function Appointments(){
   return <main className={styles.page}>
     <header className={styles.top}><Link href="/"><ArrowLeft size={17}/> Start Page</Link><span>TAURUS OS / PERSONAL WORKSPACE</span></header>
     <section className={styles.shell}>
-      <div className={styles.heading}><div><small>PRIVATE WORKSPACE / EUROPE · MALTA</small><h1>Appointments</h1><p>Personal schedule and Telegram reminders.</p></div><button className={styles.primary} onClick={()=>setDraft({...initial})}><Plus size={16}/> New appointment</button></div>
+      <div className={styles.heading}><div><small>PRIVATE WORKSPACE / EUROPE · MALTA</small><h1>Appointments</h1><p>Personal schedule and Telegram reminders.</p></div><button className={styles.primary} onClick={()=>{setEmailSuggestion(null);setDraft({...initial});}}><Plus size={16}/> New appointment</button></div>
       <div className={styles.metrics}><div><small>UPCOMING</small><b>{upcoming.length}</b></div><div><small>PENDING REMINDERS</small><b>{upcoming.flatMap(a=>a.reminders).filter(r=>r.state==="pending").length}</b></div><div><small>HISTORY</small><b>{history.length}</b></div></div>
       <form className={styles.panel} onSubmit={e=>{e.preventDefault();if(!command.trim())return;void run(async()=>{const r=await appointmentApi<{message:string;confirmationId?:string}>("command",{text:command});setMessage(r.message);setConfirmation(r.confirmationId||null);setCommand("");});}}>
         <label htmlFor="appointment-command"><Sparkles size={16}/> TAURUS AI</label><div className={styles.command}><input id="appointment-command" value={command} onChange={e=>setCommand(e.target.value)} placeholder="Create an appointment and remind me one day before..." maxLength={1500}/><button className={styles.primary} disabled={busy||!command.trim()}>Run</button></div><small>Include a title, date, time and reminder offset. English or Turkish commands are supported.</small>
       </form>
       {message&&<p role="status" className={styles.notice}>{message}</p>}{confirmation&&<div className={styles.actions}><button disabled={busy} onClick={()=>{setConfirmation(null);setMessage("No changes were made.");}}>Dismiss</button><button className={styles.primary} disabled={busy} onClick={()=>void run(async()=>{const r=await appointmentApi<{message:string}>("command",{text:"Confirm appointment "+confirmation});setMessage(r.message);setConfirmation(null);})}>Confirm change</button></div>}{(failure||error)&&<p role="alert" className={styles.notice}>{failure||error}</p>}
-      {draft&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void run(async()=>{await appointmentApi("save",draft);setDraft(null);setMessage(draft.recurrence?"Recurring appointments saved.":"Appointment saved.");});}}>
+      <EmailSuggestions onReview={(s:Suggestion)=>{setEmailSuggestion(s.id);setDraft({...initial,title:s.title.slice(0,160),date:s.date||"",time:s.time||"",location:s.route||"",notes:"Confirm details from the original email."});window.requestAnimationFrame(()=>document.getElementById("appointment-editor")?.scrollIntoView({behavior:"smooth",block:"start"}));}} />
+      {draft&&<form id="appointment-editor" className={styles.panel} onSubmit={e=>{e.preventDefault();void run(async()=>{await appointmentApi("save",draft);if(emailSuggestion&&!draft.id)await appointmentApi("mail-dismiss",{id:emailSuggestion}).catch(()=>{});setEmailSuggestion(null);setDraft(null);setMessage(draft.recurrence?"Recurring appointments saved.":"Appointment saved.");});}}>
         <h2>{draft.id?"Edit appointment":"New appointment"}</h2><div className={styles.fields}>
           <label>Title<input required maxLength={160} value={draft.title} onChange={e=>change("title",e.target.value)}/></label>
           <label>Location<input maxLength={240} value={draft.location} onChange={e=>change("location",e.target.value)}/></label>
