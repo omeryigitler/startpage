@@ -4,6 +4,7 @@ import Link from "next/link";
 import {ArrowLeft,ArrowUpRight,Bell,CalendarDays,Plus,Sparkles} from "lucide-react";
 import {appointmentApi} from "./appointments-api";
 import styles from "./appointments.module.css";
+import EmailSuggestions from "./EmailSuggestions";
 type Reminder={minutes:number;dueAt:number;state:string};
 type Appointment={seriesFrequency?:string;seriesIndex?:number;id:string;title:string;date:string;time:string;startsAt:number;location:string;notes:string;status:string;reminders:Reminder[]};
 type Draft={recurrence?:{frequency:"daily"|"weekly"|"monthly";count:number};id?:string;title:string;date:string;time:string;location:string;notes:string;reminderMinutes:number[]};
@@ -44,7 +45,8 @@ export default function Appointments(){
         <label htmlFor="appointment-command"><Sparkles size={16}/> TAURUS AI</label><div className={styles.command}><input id="appointment-command" value={command} onChange={e=>setCommand(e.target.value)} placeholder="Create an appointment and remind me one day before..." maxLength={1500}/><button className={styles.primary} disabled={busy||!command.trim()}>Run</button></div><small>Include a title, date, time and reminder offset. English or Turkish commands are supported.</small>
       </form>
       {message&&<p role="status" className={styles.notice}>{message}</p>}{confirmation&&<div className={styles.actions}><button disabled={busy} onClick={()=>{setConfirmation(null);setMessage("No changes were made.");}}>Dismiss</button><button className={styles.primary} disabled={busy} onClick={()=>void run(async()=>{const r=await appointmentApi<{message:string}>("command",{text:"Confirm appointment "+confirmation});setMessage(r.message);setConfirmation(null);})}>Confirm change</button></div>}{(failure||error)&&<p role="alert" className={styles.notice}>{failure||error}</p>}
-      {draft&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void run(async()=>{await appointmentApi("save",draft);setDraft(null);setMessage(draft.recurrence?"Recurring appointments saved.":"Appointment saved.");});}}>
+      <EmailSuggestions onReview={title=>{setDraft({...initial,title});window.requestAnimationFrame(()=>document.getElementById("appointment-editor")?.scrollIntoView({behavior:"smooth",block:"start"}));}} />
+      {draft&&<form id="appointment-editor" className={styles.panel} onSubmit={e=>{e.preventDefault();void run(async()=>{await appointmentApi("save",draft);setDraft(null);setMessage(draft.recurrence?"Recurring appointments saved.":"Appointment saved.");});}}>
         <h2>{draft.id?"Edit appointment":"New appointment"}</h2><div className={styles.fields}>
           <label>Title<input required maxLength={160} value={draft.title} onChange={e=>change("title",e.target.value)}/></label>
           <label>Location<input maxLength={240} value={draft.location} onChange={e=>change("location",e.target.value)}/></label>
