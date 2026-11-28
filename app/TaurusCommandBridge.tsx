@@ -1,5 +1,7 @@
 "use client";
 
+import { appointmentApi } from "./appointments-api";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { defaultConfig, type StartpageConfig } from "./startpage-config";
@@ -7,6 +9,7 @@ import {
   findOpenTarget,
   googleSearchUrl,
   normalizeCommand,
+  isAppointmentCommand,
   routeCommand,
   type CommandRoute,
 } from "./command-router";
@@ -321,6 +324,18 @@ export default function TaurusCommandBridge() {
   }, [addMessage]);
 
   const runAgent = useCallback(async (text: string) => {
+    if (isAppointmentCommand(text)) {
+      if (/^(open appointments|appointments|randevular[ıi]? aç|randevular[ıi]? göster)$/i.test(text.trim())) { window.location.assign("/appointments"); return; }
+      setBusy(true);
+      setNeedsLogin(false);
+      try {
+        const result = await appointmentApi<{ message: string }>("command", { text });
+        addMessage("agent", result.message || "Open Appointments to view your schedule.");
+        window.dispatchEvent(new Event("taurus:appointments-updated"));
+      } catch (error) { addMessage("system", error instanceof Error ? error.message : "Appointment command failed."); }
+      finally { setBusy(false); }
+      return;
+    }
     const directTarget = findOpenTarget(text, configRef.current);
     if (directTarget && /\b(aç|ac|open|git|göster|goster)\b/i.test(normalizeCommand(text))) {
       if (openSafely(directTarget.url)) addMessage("agent", `${directTarget.name} yeni sekmede açıldı.`);
