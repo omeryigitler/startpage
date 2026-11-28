@@ -130,6 +130,8 @@ export function routeCommand(value: string, config: StartpageConfig): CommandRou
     };
   }
 
+  if (isAppointmentCommand(trimmed)) return { kind: "agent", label: "AGENT", text: trimmed };
+
   const directUrl = safeHttpUrl(trimmed);
   if (directUrl) return { kind: "open", label: "OPEN ↗", url: directUrl, name: directUrl };
 
@@ -141,4 +143,8 @@ export function routeCommand(value: string, config: StartpageConfig): CommandRou
 
 export function googleSearchUrl(query: string) {
   return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+}
+
+export function isAppointmentCommand(value: string) {
+  return /\b(appointments?|randevu\w*|remind\w*|hatirlat\w*|bildir\w*|ajanda\w*)\b/i.test(normalizeCommand(value));
 }

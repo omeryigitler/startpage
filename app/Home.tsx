@@ -12,6 +12,7 @@ import {
   BrainCircuit,
   BriefcaseBusiness,
   Clock3,
+  CalendarDays,
   CloudSun,
   Command,
   FolderKanban,
@@ -35,6 +36,7 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { defaultConfig, normalizeEnglishConfig, StartpageConfig } from "./startpage-config";
 import NotesModal from "./NotesModal";
+import { AppointmentSummary } from "./Appointments";
 import { agencySectionFromHash, type AgencySection } from "./agency-model";
 
 const AgencyWorkspace = dynamic(() => import("./AgencyWorkspace"), { ssr: false });
@@ -491,6 +493,7 @@ export default function Home() {
             })}
           </article>
 
+          <AppointmentSummary />
           <article className="dailyPanel dayStatusPanel">
             <header>
               <span><Clock3 size={18} /> System Time</span>
@@ -522,6 +525,11 @@ export default function Home() {
           <span><strong>Notes</strong><small>Title, date, image and PDF</small></span>
           <ArrowUpRight size={17} />
         </button>
+        <Link href="/appointments">
+          <CalendarDays size={23} />
+          <span><strong>Appointments</strong><small>Personal calendar and Telegram reminders</small></span>
+          <ArrowUpRight size={17} />
+        </Link>
         <Link href="/yonetim">
           <Settings2 size={23} />
           <span><strong>Management</strong><small>Edit folders and links</small></span>
