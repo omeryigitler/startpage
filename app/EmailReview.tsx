@@ -31,12 +31,12 @@ export default function EmailReview(){
  const toggleReminder=(n:number,checked:boolean)=>setDraft(d=>({...d,reminderMinutes:checked?[...new Set([...d.reminderMinutes,n])]:d.reminderMinutes.filter(v=>v!==n)}));
  const choice=(o:{n:number;label:string})=><label key={o.n}><input type="checkbox" checked={draft.reminderMinutes.includes(o.n)} disabled={busy||(!draft.reminderMinutes.includes(o.n)&&draft.reminderMinutes.length>=5)} onChange={e=>toggleReminder(o.n,e.target.checked)}/>{dateOnly&&o.n===0?"At selected reminder time":o.label}</label>;
  return <main className={styles.reviewPage}>
- <header className={styles.reviewTop}><Link href="/appointments"><ArrowLeft size={17}/> Appointments</Link><span>TAURUS OS</span></header>
+ <header className={styles.reviewTop}><Link href="/appointments/suggestions"><ArrowLeft size={17}/> Suggestions</Link><span>TAURUS OS</span></header>
  <section className={styles.compactReview}>
  <div className={styles.reviewSummary}>
  <div className={styles.reviewHeader}><span>EMAIL INTELLIGENCE / REVIEW</span><Mail size={18}/></div>
  {loading&&<p role="status">Loading suggestion…</p>}
- {done&&<section className={styles.reviewCard}><h1 role="status">{done}</h1><p>Your original email has not been changed.</p><Link className={styles.reviewLink} href="/appointments">Back to appointments</Link></section>}
+ {done&&<section className={styles.reviewCard}><h1 role="status">{done}</h1><p>Your original email has not been changed.</p><Link className={styles.reviewLink} href="/appointments/suggestions">Back to suggestions</Link></section>}
  {suggestion&&<><h1 className={styles.reviewHeadline}>{draft.title}</h1><p className={styles.reviewCategory}>{categoryLabel(suggestion)} · Confirmation required</p>
  <section className={styles.reviewCard} aria-label="Detected details">
  <div className={styles.reviewFact}><CalendarDays size={18}/><span>{readableDate(draft.date)}</span></div>
