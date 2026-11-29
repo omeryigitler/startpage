@@ -19,7 +19,6 @@ import {
   Gauge,
   LayoutDashboard,
   Link2,
-  MapPin,
   MessagesSquare,
   NotebookPen,
   Palette,
@@ -36,7 +35,6 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { defaultConfig, normalizeEnglishConfig, StartpageConfig } from "./startpage-config";
 import NotesModal from "./NotesModal";
-import { AppointmentSummary } from "./Appointments";
 import TaurusTicker from "./TaurusTicker";
 import { agencySectionFromHash, type AgencySection } from "./agency-model";
 
@@ -45,17 +43,6 @@ const AgencyWorkspace = dynamic(() => import("./AgencyWorkspace"), { ssr: false 
 const STORAGE_KEY = "startpage-config-v1";
 const IDLE_TIMEOUT_MS = 120_000;
 
-type WeatherData = {
-  temp: number;
-  feels: number;
-  text: string;
-  high: number;
-  low: number;
-  rain: number;
-  wind: number;
-};
-
-type MarketData = Record<string, { value: string; change: string }>;
 type SearchItem = { name: string; url: string; group: string };
 type StatePayload = { config?: StartpageConfig; canEdit?: boolean; hasStoredState?: boolean };
 
@@ -128,8 +115,6 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [now, setNow] = useState(new Date());
   const [config, setConfig] = useState<StartpageConfig>(defaultConfig);
-  const [weather, setWeather] = useState<Record<string, WeatherData>>({});
-  const [markets, setMarkets] = useState<MarketData>({});
   const [canEdit, setCanEdit] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [agencySection, setAgencySection] = useState<AgencySection | null>(null);
@@ -141,10 +126,6 @@ export default function Home() {
   const idleTimerRef = useRef<number | null>(null);
 
   const greeting = config.greeting?.trim() || greetingForHour(now.getHours());
-  const date = useMemo(
-    () => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(now),
-    [now],
-  );
 
   const slides = useMemo<FolderSlide[]>(
     () => [
@@ -163,6 +144,17 @@ export default function Home() {
     ],
     [config.folders],
   );
+
+  useEffect(() => {
+    if (window.location.hash !== "#daily") return;
+    const index = slides.findIndex(slide => slide.kind === "daily");
+    if (index < 0) return;
+    setActiveIndex(index);
+    setOpenFolderId("daily");
+    setLaunched(true);
+    setWorkspaceOpen(true);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, [slides]);
 
   const allItems = useMemo<SearchItem[]>(
     () => [
@@ -368,38 +360,6 @@ export default function Home() {
     };
   }, [launched, agencySection]);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all(
-      config.cities.map(async (city) => {
-        const params = new URLSearchParams({
-          lat: String(city.latitude),
-          lon: String(city.longitude),
-          timezone: city.timezone || "auto",
-        });
-        const response = await fetch(`/api/weather?${params}`);
-        if (!response.ok) throw new Error("weather");
-        return [`${city.name}-${city.country}`, await response.json()] as const;
-      }),
-    )
-      .then((entries) => {
-        if (!cancelled) setWeather(Object.fromEntries(entries));
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [config.cities]);
-
-  useEffect(() => {
-    const symbols = config.markets.map((item) => item.symbol).filter(Boolean).join(",");
-    if (!symbols) return;
-    fetch(`/api/markets?symbols=${encodeURIComponent(symbols)}`)
-      .then((response) => (response.ok ? response.json() : Promise.reject()))
-      .then(setMarkets)
-      .catch(() => {});
-  }, [config.markets]);
-
   function renderSlideContent(slide: FolderSlide) {
     if (slide.kind === "agency") {
       return <div className="systemFolderGrid">
@@ -451,60 +411,16 @@ export default function Home() {
     }
 
     if (slide.kind === "daily") {
-      return (
-        <div className="dailyFolderGrid">
-          <article className="dailyPanel weatherPanel">
-            <header>
-              <span><CloudSun size={18} /> Weather</span>
-              <small>LIVE</small>
-            </header>
-            {config.cities.slice(0, 3).map((city) => {
-              const data = weather[`${city.name}-${city.country}`];
-              return (
-                <div className="dailyWeatherRow" key={`${city.name}-${city.country}`}>
-                  <div>
-                    <strong>{city.name}</strong>
-                    <small>{data?.text || city.country}</small>
-                  </div>
-                  <b>{data ? `${data.temp}°` : "—"}</b>
-                </div>
-              );
-            })}
-          </article>
-
-          <article className="dailyPanel marketPanel">
-            <header>
-              <span><TrendingUp size={18} /> Markets</span>
-              <small>5 MIN</small>
-            </header>
-            {config.markets.slice(0, 5).map((item) => {
-              const data = markets[item.symbol];
-              return (
-                <div className="dailyMarketRow" key={item.symbol}>
-                  <div>
-                    <strong>{item.symbol}</strong>
-                    <small>{item.name}</small>
-                  </div>
-                  <b>{data?.value || "—"}</b>
-                  <span className={data?.change?.startsWith("-") ? "negative" : "positive"}>
-                    {data?.change || "—"}
-                  </span>
-                </div>
-              );
-            })}
-          </article>
-
-          <AppointmentSummary />
-          <article className="dailyPanel dayStatusPanel">
-            <header>
-              <span><Clock3 size={18} /> System Time</span>
-            </header>
-            <strong>{now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</strong>
-            <p>{date}</p>
-            <div><MapPin size={15} /> Malta</div>
-          </article>
-        </div>
-      );
+      return <div className="systemFolderGrid">
+        {([
+          ["/daily/weather", "Weather", CloudSun],
+          ["/daily/markets", "Markets", TrendingUp],
+          ["/appointments", "Appointments", CalendarDays],
+          ["/daily/time", "System Time", Clock3],
+        ] as const).map(([href, title, Icon]) => <Link key={href} href={href}>
+          <Icon size={23} /><span><strong>{title}</strong></span><ArrowUpRight size={17} />
+        </Link>)}
+      </div>;
     }
 
     if (slide.kind === "history") {
