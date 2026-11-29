@@ -1,38 +1,55 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,Mail,ShieldCheck} from "lucide-react";
+import {ArrowLeft,Mail,ShieldCheck,CalendarDays,Clock,MapPin,Bell,Pencil} from "lucide-react";
 import {appointmentApi} from "./appointments-api";
 import type {Suggestion} from "./EmailSuggestions";
 import styles from "./appointments.module.css";
-const offsets=[{n:0,label:"At appointment time"},{n:15,label:"15 minutes before"},{n:30,label:"30 minutes before"},{n:60,label:"1 hour before"},{n:120,label:"2 hours before"},{n:1440,label:"1 day before"},{n:2880,label:"2 days before"},{n:10080,label:"1 week before"}];
+const offsets=[{n:1440,label:"1 day before"},{n:60,label:"1 hour before"},{n:30,label:"30 minutes before"},{n:15,label:"15 minutes before"},{n:0,label:"At scheduled time"},{n:120,label:"2 hours before"},{n:2880,label:"2 days before"},{n:10080,label:"1 week before"}];
 const initial={title:"",date:"",time:"",location:"",notes:"",reminderMinutes:[0]};
+function readableDate(date:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return "Date not confirmed";const d=new Date(date+"T12:00:00Z");return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Malta"}).format(d):"Date not confirmed";}
+function categoryLabel(s:Suggestion){return s.category==="expiration"?"Expiration":s.category==="deadline"?"Deadline":s.category==="meeting"?"Meeting proposal":s.category==="change"?"Schedule change":s.kind==="flight"?"Flight booking":s.kind==="appointment"?"Possible appointment":"Notification";}
 export default function EmailReview(){
- const [suggestion,setSuggestion]=useState<Suggestion|null>(null),[draft,setDraft]=useState(initial),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState("");
+ const [suggestion,setSuggestion]=useState<Suggestion|null>(null),[draft,setDraft]=useState(initial),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(""),[editing,setEditing]=useState(false),[more,setMore]=useState(false);
  useEffect(()=>{let active=true;const id=new URL(window.location.href).searchParams.get("id")||"";
   if(!/^[a-f0-9]{64}$/.test(id)){setError("Email suggestion not found.");setLoading(false);return;}
-  void appointmentApi<{suggestion:Suggestion}>("mail-detail",{id}).then(({suggestion:s})=>{if(!active)return;setSuggestion(s);setDraft({...initial,title:s.title,date:s.date||"",time:s.time||"",location:s.route||""});}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Unable to open suggestion.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};
+  void appointmentApi<{suggestion:Suggestion}>("mail-detail",{id}).then(({suggestion:s})=>{if(!active)return;setSuggestion(s);setDraft({...initial,title:s.title,date:s.date||"",time:s.time||"",location:s.location||s.route||""});setEditing(s.kind!=="notice"&&(!s.date||!s.time));}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Unable to open suggestion.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};
  },[]);
  async function act(action:"accept"|"dismiss"){
-  if(!suggestion||busy||done)return;setBusy(true);setError("");
+  if(!suggestion||busy||done)return;
+  if(action==="accept"&&(!draft.title.trim()||!draft.date||!draft.time)){setEditing(true);setError("Enter a title, date and time before confirming.");return;}
+  if(action==="accept"&&!draft.reminderMinutes.length){setError("Choose at least one reminder.");return;}
+  setBusy(true);setError("");
   try{await appointmentApi(action==="accept"?"mail-accept":"mail-dismiss",action==="accept"?{id:suggestion.id,appointment:draft}:{id:suggestion.id});setDone(action==="accept"?(suggestion.category==="expiration"||suggestion.category==="deadline"?"Reminder saved.":"Appointment saved."):"Suggestion dismissed.");setSuggestion(null);window.dispatchEvent(new Event("taurus:appointments-updated"));}
   catch(e){setError(e instanceof Error?e.message:"Request failed.");}finally{setBusy(false);}
  }
- const deadline=suggestion?.category==="expiration"||suggestion?.category==="deadline";
- const dateOnly=deadline&&!suggestion?.time;
- return <main className={styles.page}><header className={styles.top}><Link href="/appointments"><ArrowLeft size={17}/> Appointments</Link><span>TAURUS OS / PRIVATE WORKSPACE</span></header>
- <section className={styles.reviewShell}>
- <div className={styles.heading}><div><small>EMAIL INTELLIGENCE / REVIEW</small><h1>Email review</h1><p>Review this suggestion before adding it to your schedule.</p></div><Mail size={28}/></div>
- {loading&&<p role="status">Loading suggestion…</p>}{error&&<p role="alert" className={styles.notice}>{error}</p>}
- {done&&<section className={styles.panel}><h2 role="status">{done}</h2><p>Your original email has not been changed.</p><Link className={styles.reviewLink} href="/appointments">Back to appointments</Link></section>}
- {suggestion&&<><section className={styles.panel}><div className={styles.reviewMeta}><span>{suggestion.provider==="gmail"?"Gmail":"Outlook / Hotmail"}</span><span>{suggestion.category==="expiration"?"Expiration":suggestion.category==="deadline"?"Deadline":suggestion.category==="meeting"?"Meeting proposal":suggestion.category==="change"?"Schedule change":suggestion.kind==="flight"?"Flight booking":suggestion.kind==="appointment"?"Possible appointment":"Notification"}</span><span>{new Date(suggestion.receivedAt).toLocaleString("en-GB",{timeZone:"Europe/Malta"})}</span></div><h2 className={styles.reviewTitle}>{suggestion.title}</h2>{suggestion.source?<><p><strong>From:</strong> {suggestion.source.sender||"Not available"}</p><p><strong>Subject:</strong> {suggestion.source.subject||"Not available"}</p></>:<small>Source details not recorded in this older suggestion.</small>}{suggestion.route&&<p>{suggestion.route}</p>}{suggestion.date&&<p>{suggestion.date} · {suggestion.time?suggestion.time+" (Malta)":dateOnly?"Date only — no exact time given":"Time to be confirmed"}</p>}<p>{suggestion.reviewReason}</p><small><ShieldCheck size={14} style={{verticalAlign:"middle"}}/> Extracted suggestion only. Check your original email for full details.</small></section>
- {suggestion.kind!=="notice"?<form className={styles.panel} onSubmit={e=>{e.preventDefault();void act("accept");}}><h2>{deadline?"Reminder details":"Appointment details"}</h2><div className={styles.fields}>
+ const deadline=suggestion?.category==="expiration"||suggestion?.category==="deadline",dateOnly=deadline&&!suggestion?.time;
+ const dismiss=()=>{if(window.confirm("Dismiss this suggestion?"))void act("dismiss");};
+ return <main className={styles.reviewPage}><header className={styles.reviewTop}><Link href="/appointments"><ArrowLeft size={17}/> Appointments</Link><span>TAURUS OS</span></header>
+ <section className={styles.compactReview}>
+ <div className={styles.reviewHeader}><span>EMAIL INTELLIGENCE / REVIEW</span><Mail size={18}/></div>
+ {loading&&<p role="status">Loading suggestion…</p>}
+ {done&&<section className={styles.reviewCard}><h1 role="status">{done}</h1><p>Your original email has not been changed.</p><Link className={styles.reviewLink} href="/appointments">Back to appointments</Link></section>}
+ {suggestion&&<><h1>{draft.title}</h1><p className={styles.reviewCategory}>{categoryLabel(suggestion)} · Confirmation required</p>
+ <section className={styles.reviewCard} aria-label="Detected details">
+ <div className={styles.reviewFact}><CalendarDays size={18}/><span>{readableDate(draft.date)}</span></div>
+ <div className={styles.reviewFact}><Clock size={18}/><span>{draft.time?(dateOnly?"Reminder time: ":"")+draft.time+" · Malta":dateOnly?"Choose reminder time":"Time not confirmed"}</span></div>
+ <div className={styles.reviewFact}><MapPin size={18}/><span>{draft.location||"Location not specified"}</span></div>
+ <div className={styles.reviewSource}><strong>{suggestion.provider==="gmail"?"Gmail":"Outlook / Hotmail"}</strong>{suggestion.source?<><span>From: {suggestion.source.sender||"Not available"}</span><span>Subject: {suggestion.source.subject||"Not available"}</span></>:<span>Source details not recorded.</span>}<small>Received {new Date(suggestion.receivedAt).toLocaleString("en-GB",{timeZone:"Europe/Malta"})}</small></div>
+ <details className={styles.reviewExplanation}><summary>Why this suggestion?</summary><p>{suggestion.reviewReason}</p><p>Confirm the date, timezone and intent against the original email.</p></details>
+ </section>
+ {suggestion.kind!=="notice"?<form className={styles.reviewForm} noValidate onSubmit={e=>{e.preventDefault();void act("accept");}}>
+ <section className={styles.reviewCard}><h2><Bell size={17}/> Remind me</h2><div className={styles.reviewChoices}>{offsets.filter((o,i)=>more||i<5||draft.reminderMinutes.includes(o.n)).map(o=><label key={o.n}><input type="checkbox" checked={draft.reminderMinutes.includes(o.n)} disabled={busy||(!draft.reminderMinutes.includes(o.n)&&draft.reminderMinutes.length>=5)} onChange={e=>setDraft(d=>({...d,reminderMinutes:e.target.checked?[...d.reminderMinutes,o.n]:d.reminderMinutes.filter(n=>n!==o.n)}))}/>{dateOnly&&o.n===0?"At selected reminder time":o.label}</label>)}</div><button className={styles.reviewTextButton} type="button" onClick={()=>setMore(!more)}>{more?"Fewer options":"More options"}</button></section>
+ <div className={styles.reviewEditRow}><button type="button" aria-expanded={editing} onClick={()=>setEditing(!editing)}><Pencil size={15}/> {editing?"Hide details":"Edit details"}</button><button type="button" disabled={busy} onClick={dismiss}>Dismiss</button></div>
+ {editing&&<section className={styles.reviewCard}><h2>{deadline?"Reminder details":"Appointment details"}</h2><div className={styles.reviewFields}>
  <label>Title<input required maxLength={160} value={draft.title} onChange={e=>setDraft(d=>({...d,title:e.target.value}))}/></label>
  <label>Location<input maxLength={240} value={draft.location} onChange={e=>setDraft(d=>({...d,location:e.target.value}))}/></label>
  <label>{deadline?"Due date":"Date"}<input required type="date" value={draft.date} onChange={e=>setDraft(d=>({...d,date:e.target.value}))}/></label>
  <label>{dateOnly?"Reminder reference time (Malta)":"Time (Malta)"}<input required type="time" value={draft.time} onChange={e=>setDraft(d=>({...d,time:e.target.value}))}/></label>
- </div>{dateOnly&&<p>No exact deadline time was given. Choose a time to anchor your reminders; it is not the actual expiration time.</p>}<label>Notes<textarea maxLength={1000} value={draft.notes} onChange={e=>setDraft(d=>({...d,notes:e.target.value}))}/></label>
- <fieldset><legend>Telegram reminders (up to five)</legend><div className={styles.options}>{offsets.map(o=><label key={o.n}><input type="checkbox" checked={draft.reminderMinutes.includes(o.n)} disabled={busy||(!draft.reminderMinutes.includes(o.n)&&draft.reminderMinutes.length>=5)} onChange={e=>setDraft(d=>({...d,reminderMinutes:e.target.checked?[...d.reminderMinutes,o.n]:d.reminderMinutes.filter(n=>n!==o.n)}))}/>{dateOnly&&o.n===0?"At selected reminder time":o.label}</label>)}</div></fieldset>
- <div className={styles.reviewActions}><button type="button" disabled={busy} onClick={()=>{if(window.confirm("Dismiss this suggestion?"))void act("dismiss");}}>Dismiss</button><button className={styles.primary} disabled={busy}>{busy?"Saving…":deadline?"Save reminder":"Add to appointments"}</button></div></form>:<div className={styles.reviewActions}><button disabled={busy} onClick={()=>void act("dismiss")}>Dismiss notification</button></div>}</>}
- <footer>TAURUS OS · PRIVATE EMAIL REVIEW · MALTA TIME</footer></section></main>;
+ <label className={styles.reviewWide}>Notes<textarea maxLength={1000} rows={2} value={draft.notes} onChange={e=>setDraft(d=>({...d,notes:e.target.value}))}/></label>
+ </div>{dateOnly&&<p>The selected time anchors your reminders; it is not the actual expiration time.</p>}</section>}
+ {error&&<p role="alert" className={styles.reviewError}>{error}</p>}
+ <button type="submit" className={styles.reviewConfirm} disabled={busy}>{busy?"Saving…":deadline?"Save reminder":"Confirm & schedule"}</button></form>:<><button type="button" disabled={busy} onClick={dismiss}>Dismiss notification</button>{error&&<p role="alert" className={styles.reviewError}>{error}</p>}</>}</>}
+ {!suggestion&&error&&<p role="alert" className={styles.reviewError}>{error}</p>}
+ <footer><ShieldCheck size={14}/> Private workspace · Malta time</footer></section></main>;
 }
