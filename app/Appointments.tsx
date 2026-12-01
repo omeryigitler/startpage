@@ -12,7 +12,7 @@ type ConnectionHealth={ownerVerified:boolean;telegramVerified:boolean;telegramCo
 type Appointment={category?:string;dateOnly?:boolean;seriesFrequency?:string;seriesIndex?:number;id:string;title:string;date:string;time:string;startsAt:number;location:string;notes:string;status:string;reminders:Reminder[]};
 type Draft={recurrence?:{frequency:"daily"|"weekly"|"monthly";count:number};id?:string;title:string;date:string;time:string;location:string;notes:string;reminderMinutes:number[]};
 const initial:Draft={title:"",date:"",time:"",location:"",notes:"",reminderMinutes:[1440]};
-const options=[{n:0,label:"At appointment time"},{n:15,label:"15 minutes before"},{n:30,label:"30 minutes before"},{n:60,label:"1 hour before"},{n:120,label:"2 hours before"},{n:1440,label:"1 day before"},{n:2880,label:"2 days before"},{n:10080,label:"1 week before"}];
+const options=[{n:0,label:"At appointment time"},{n:5,label:"5 minutes before"},{n:15,label:"15 minutes before"},{n:30,label:"30 minutes before"},{n:60,label:"1 hour before"},{n:120,label:"2 hours before"},{n:1440,label:"1 day before"},{n:2880,label:"2 days before"},{n:10080,label:"1 week before"}];
 function when(a:Appointment){return new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Malta"}).format(new Date(a.startsAt));}
 function offset(n:number){return n===0?"At appointment time":n%1440===0?n/1440+" day(s) before":n%60===0?n/60+" hour(s) before":n+" minute(s) before";}
 function useAppointments(enabled=true){

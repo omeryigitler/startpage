@@ -5,14 +5,37 @@ import {ArrowLeft,Mail,ShieldCheck,CalendarDays,Clock,MapPin,Bell,Pencil,X} from
 import {appointmentApi} from "./appointments-api";
 import type {Suggestion} from "./EmailSuggestions";
 import styles from "./appointments.module.css";
-const offsets=[{n:1440,label:"1 day before"},{n:60,label:"1 hour before"},{n:30,label:"30 minutes before"},{n:15,label:"15 minutes before"},{n:0,label:"At scheduled time"},{n:120,label:"2 hours before"},{n:2880,label:"2 days before"},{n:10080,label:"1 week before"}];
+const offsets=[{n:1440,label:"1 day before"},{n:60,label:"1 hour before"},{n:30,label:"30 minutes before"},{n:15,label:"15 minutes before"},{n:5,label:"5 minutes before"},{n:0,label:"At scheduled time"},{n:120,label:"2 hours before"},{n:2880,label:"2 days before"},{n:10080,label:"1 week before"}];
 const initial={title:"",date:"",time:"",location:"",notes:"",reminderMinutes:[0]};
+const pad=(n:number)=>String(n).padStart(2,"0");
+function maltaToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Malta",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
+function monthStart(value:string){const [y,m]=value.split("-").map(Number);return new Date(Date.UTC(y,m-1,1));}
+function dateKey(d:Date){return d.toISOString().slice(0,10);}
+function DatePicker({value,month,onMonth,onChange}:{value:string;month:string;onMonth:(v:string)=>void;onChange:(v:string)=>void}){
+ const first=monthStart(month),y=first.getUTCFullYear(),m=first.getUTCMonth(),blank=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+ const shift=(n:number)=>onMonth(dateKey(new Date(Date.UTC(y,m+n,1))).slice(0,7));
+ return <div className={styles.picker}>
+ <div className={styles.pickerMonth}><button type="button" aria-label="Previous month" onClick={()=>shift(-1)}>‹</button><strong>{new Intl.DateTimeFormat("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(first)}</strong><button type="button" aria-label="Next month" onClick={()=>shift(1)}>›</button></div>
+ <div className={styles.pickerCalendar}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day}>{day}</span>)}{Array.from({length:blank},(_,i)=><span key={"blank-"+i}/>)}{Array.from({length:days},(_,i)=>{const d=month+"-"+pad(i+1);return <button key={d} type="button" aria-label={readableDate(d)} aria-pressed={value===d} aria-current={d===maltaToday()?"date":undefined} onClick={()=>onChange(d)}>{i+1}</button>;})}</div>
+ </div>;
+}
+function TimePicker({hour,minute,onHour,onMinute}:{hour:string;minute:string;onHour:(v:string)=>void;onMinute:(v:string)=>void}){
+ const column=(label:string,value:string,set:(v:string)=>void,limit:number)=><div className={styles.pickerTimeColumn}><label>{label}<input aria-label={label} type="text" inputMode="numeric" autoComplete="off" maxLength={2} value={value} onChange={e=>{if(/^\d{0,2}$/.test(e.target.value))set(e.target.value);}} onBlur={()=>{if(value!==""&&Number(value)<=limit)set(pad(Number(value)));}}/></label><div className={styles.pickerStepper}><button type="button" aria-label={"Decrease "+label.toLowerCase()} onClick={()=>set(pad((Number(value||0)+limit)%(limit+1)))}>−</button><button type="button" aria-label={"Increase "+label.toLowerCase()} onClick={()=>set(pad((Number(value||0)+1)%(limit+1)))}>+</button></div></div>;
+ return <div className={styles.pickerTime}><div>{column("Hour",hour,onHour,23)}</div><b aria-hidden="true">:</b><div>{column("Minute",minute,onMinute,59)}</div></div>;
+}
 function readableDate(date:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return "Date not confirmed";const d=new Date(date+"T12:00:00Z");return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Malta"}).format(d):"Date not confirmed";}
 function categoryLabel(s:Suggestion){return s.category==="expiration"?"Expiration":s.category==="deadline"?"Deadline":s.category==="meeting"?"Meeting proposal":s.category==="change"?"Schedule change":s.kind==="flight"?"Flight booking":s.kind==="appointment"?"Possible appointment":"Notification";}
 export default function EmailReview(){
  const [suggestion,setSuggestion]=useState<Suggestion|null>(null),[draft,setDraft]=useState(initial),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(""),[panel,setPanel]=useState<"source"|"edit"|"reminders"|"change"|null>(null);
  const [targetId,setTargetId]=useState(""),[changeAction,setChangeAction]=useState<"cancel"|"reschedule"|"">("");
  const selected=suggestion?.change?.candidates.find(a=>a.id===targetId);
+ const [picker,setPicker]=useState<"date"|"time"|null>(null),[pickedDate,setPickedDate]=useState(""),[pickedMonth,setPickedMonth]=useState(""),[pickedHour,setPickedHour]=useState("00"),[pickedMinute,setPickedMinute]=useState("00");
+ const openPicker=(kind:"date"|"time")=>{if(kind==="date"){const d=draft.date||maltaToday();setPickedDate(d);setPickedMonth(d.slice(0,7));}else{const [h,m]=(draft.time||"00:00").split(":");setPickedHour(h);setPickedMinute(m);}setPicker(kind);};
+ const validTime=/^\d{1,2}$/.test(pickedHour)&&/^\d{1,2}$/.test(pickedMinute)&&Number(pickedHour)<=23&&Number(pickedMinute)<=59;
+ const applyPicker=()=>{if(picker==="date"&&pickedDate)setDraft(d=>({...d,date:pickedDate}));else if(picker==="time"&&validTime)setDraft(d=>({...d,time:pad(Number(pickedHour))+":"+pad(Number(pickedMinute))}));else return;setPicker(null);};
+ const closePanel=()=>{setPicker(null);setPanel(null);};
+ const dateField=(label:string)=><label>{label}<button className={styles.pickerTrigger} type="button" disabled={busy} aria-haspopup="dialog" onClick={()=>openPicker("date")}><CalendarDays size={16}/>{draft.date?new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(draft.date+"T12:00:00Z")):"Select date"}</button></label>;
+ const timeField=(label:string)=><label>{label}<button className={styles.pickerTrigger} type="button" disabled={busy} aria-haspopup="dialog" onClick={()=>openPicker("time")}><Clock size={16}/>{draft.time||"Select time"}</button></label>;
  const dialogRef=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const dialog=dialogRef.current;if(!dialog)return;if(panel&&!dialog.open)dialog.showModal();else if(!panel&&dialog.open)dialog.close();},[panel]);
  useEffect(()=>{let active=true;const id=new URL(window.location.href).searchParams.get("id")||"";
@@ -71,31 +94,31 @@ export default function EmailReview(){
  {error&&<p role="alert" className={styles.reviewError}>{error}</p>}
  <button type="submit" className={styles.reviewConfirm} disabled={busy||!selected||!changeAction||(changeAction==="reschedule"&&(!draft.date||!draft.time))}>{busy?"Saving…":changeAction==="cancel"?"Confirm cancellation":changeAction==="reschedule"?"Confirm reschedule":"Confirm change"}</button>
  </form>:suggestion.kind!=="notice"?<form className={styles.reviewForm} noValidate onSubmit={e=>{e.preventDefault();void act("accept");}}>
- <section className={styles.reviewCard}><h2><Bell size={17}/> Remind me</h2><div className={styles.reviewChoices}>{offsets.slice(0,5).map(choice)}</div><button className={styles.reviewTextButton} type="button" aria-haspopup="dialog" onClick={()=>setPanel("reminders")}>More options{draft.reminderMinutes.some(n=>offsets.slice(5).some(o=>o.n===n))?" · Additional reminder selected":""}</button></section>
+ <section className={styles.reviewCard}><h2><Bell size={17}/> Remind me</h2><div className={styles.reviewChoices}>{offsets.slice(0,6).map(choice)}</div><button className={styles.reviewTextButton} type="button" aria-haspopup="dialog" onClick={()=>setPanel("reminders")}>More options{draft.reminderMinutes.some(n=>offsets.slice(6).some(o=>o.n===n))?" · Additional reminder selected":""}</button></section>
  <div className={styles.reviewEditRow}><button type="button" aria-haspopup="dialog" onClick={()=>setPanel("edit")}><Pencil size={15}/> {needsDetails?"Complete details":"Edit details"}</button><button type="button" disabled={busy} onClick={dismiss}>Dismiss</button></div>
  {error&&<p role="alert" className={styles.reviewError}>{error}</p>}
  <button type="submit" className={styles.reviewConfirm} disabled={busy}>{busy?"Saving…":deadline?"Save reminder":"Confirm & schedule"}</button></form>:<><button type="button" className={styles.reviewConfirm} disabled={busy} onClick={dismiss}>Dismiss notification</button>{error&&<p role="alert" className={styles.reviewError}>{error}</p>}</>}
  </div>}
  <footer><ShieldCheck size={14}/> Private workspace · Malta time</footer>
  </section>
- <dialog ref={dialogRef} className={styles.reviewDialog} aria-labelledby="email-review-dialog-title" onClose={()=>setPanel(null)} onCancel={()=>setPanel(null)} onClick={e=>{if(e.target===e.currentTarget)setPanel(null);}}>
+ <dialog ref={dialogRef} className={styles.reviewDialog} aria-labelledby="email-review-dialog-title" onClose={closePanel} onCancel={e=>{e.preventDefault();if(picker)setPicker(null);else closePanel();}} onClick={e=>{if(e.target===e.currentTarget){if(picker)setPicker(null);else closePanel();}}}>
  {suggestion&&panel&&<div className={styles.reviewDialogInner}>
- <header><h2 id="email-review-dialog-title">{panel==="source"?"Suggestion details":panel==="change"?"Confirm change details":panel==="edit"?(deadline?"Reminder details":"Appointment details"):"Reminder options"}</h2><button type="button" aria-label="Close dialog" onClick={()=>setPanel(null)}><X size={20}/></button></header>
+ <header><h2 id="email-review-dialog-title">{picker==="date"?"Select date":picker==="time"?"Select time (Malta)":panel==="source"?"Suggestion details":panel==="change"?"Confirm change details":panel==="edit"?(deadline?"Reminder details":"Appointment details"):"Reminder options"}</h2><button type="button" aria-label={picker?"Back to details":"Close dialog"} onClick={()=>picker?setPicker(null):closePanel()}>{picker?<ArrowLeft size={20}/>:<X size={20}/>}</button></header>
  <div className={styles.reviewDialogBody}>
- {panel==="source"?<><h3>{draft.title}</h3><p><strong>Location:</strong> {draft.location||"Not specified"}</p><p><strong>From:</strong> {suggestion.source?.sender||"Not available"}</p><p><strong>Subject:</strong> {suggestion.source?.subject||"Not available"}</p><p>{suggestion.reviewReason}</p><p>Confirm the date, timezone and intent against the original email.</p></>:panel==="change"&&suggestion.change?<> <div className={styles.reviewFields}>
+ {picker==="date"?<DatePicker value={pickedDate} month={pickedMonth} onMonth={setPickedMonth} onChange={setPickedDate}/>:picker==="time"?<TimePicker hour={pickedHour} minute={pickedMinute} onHour={setPickedHour} onMinute={setPickedMinute}/>:panel==="source"?<><h3>{draft.title}</h3><p><strong>Location:</strong> {draft.location||"Not specified"}</p><p><strong>From:</strong> {suggestion.source?.sender||"Not available"}</p><p><strong>Subject:</strong> {suggestion.source?.subject||"Not available"}</p><p>{suggestion.reviewReason}</p><p>Confirm the date, timezone and intent against the original email.</p></>:panel==="change"&&suggestion.change?<> <div className={styles.reviewFields}>
  <label className={styles.reviewWide}>Appointment<select value={targetId} disabled={busy} onChange={e=>setTargetId(e.target.value)}><option value="">Select appointment</option>{suggestion.change.candidates.map(a=><option key={a.id} value={a.id}>{a.date} {a.time} · {a.title}{a.linked?" · linked reference":""}</option>)}</select></label>
  <label className={styles.reviewWide}>Action<select value={changeAction} disabled={busy||!!suggestion.change.action} onChange={e=>setChangeAction(e.target.value as "cancel"|"reschedule"|"")}><option value="">Choose action</option><option value="cancel">Cancel appointment</option><option value="reschedule">Reschedule appointment</option></select></label>
- {changeAction==="reschedule"&&<><label>New date<input type="date" disabled={busy} value={draft.date} onChange={e=>setDraft(d=>({...d,date:e.target.value}))}/></label><label>New time (Malta)<input type="time" disabled={busy} value={draft.time} onChange={e=>setDraft(d=>({...d,time:e.target.value}))}/></label></>}
+ {changeAction==="reschedule"&&<>{dateField("New date")}{timeField("New time (Malta)")}</>}
  </div><p>Check the original email. Nothing changes until you confirm on the review screen.</p></>:panel==="reminders"?<div className={styles.reviewChoices}>{offsets.map(choice)}</div>:<>
  <div className={styles.reviewFields}>
  <label>Title<input maxLength={160} value={draft.title} onChange={e=>setDraft(d=>({...d,title:e.target.value}))}/></label>
  <label>Location<input maxLength={240} value={draft.location} onChange={e=>setDraft(d=>({...d,location:e.target.value}))}/></label>
- <label>{deadline?"Due date":"Date"}<input type="date" value={draft.date} onChange={e=>setDraft(d=>({...d,date:e.target.value}))}/></label>
- <label>{dateOnly?"Reminder reference time (Malta)":"Time (Malta)"}<input type="time" value={draft.time} onChange={e=>setDraft(d=>({...d,time:e.target.value}))}/></label>
+ {dateField(deadline?"Due date":"Date")}
+ {timeField(dateOnly?"Reminder reference time (Malta)":"Time (Malta)")}
  <label className={styles.reviewWide}>Notes<textarea maxLength={1000} rows={2} value={draft.notes} onChange={e=>setDraft(d=>({...d,notes:e.target.value}))}/></label>
  </div>{dateOnly&&<p>The selected time anchors your reminders; it is not the actual expiration time.</p>}</>}
  </div>
- <button type="button" className={styles.reviewConfirm} onClick={()=>{if(panel==="edit"&&!needsDetails||panel==="change")setError("");setPanel(null);}}>Done</button>
+ <button type="button" className={styles.reviewConfirm} disabled={picker==="time"&&!validTime} onClick={()=>{if(picker){applyPicker();return;}if(panel==="edit"&&!needsDetails||panel==="change")setError("");closePanel();}}>Done</button>
  </div>}
  </dialog>
  </main>;

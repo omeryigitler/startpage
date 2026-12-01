@@ -75,3 +75,22 @@
 .workspaceNav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;border-bottom:1px solid #363630;padding-bottom:12px}.workspaceNav a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border:1px solid #444;border-radius:10px;color:#f4f4f0;text-decoration:none;background:#171716;font-size:14px}.workspaceNav a[aria-current=page]{border-color:#e8cf2a;color:#e8cf2a}.workspaceNav a:focus-visible{outline:2px solid #e8cf2a;outline-offset:3px}.sectionHeading{font-size:18px;margin:24px 0 12px}@media(max-width:600px){.workspaceNav a{flex:1;padding:8px;font-size:12px}.workspaceNav{gap:6px}}
 
 .usageRows{margin:8px 0;display:grid;gap:6px}.usageRows>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid #363630;padding:7px 0;font-size:13px}.usageRows dt{color:#c5c5bd}.usageRows dd{margin:0;color:#e8cf2a;font-weight:600;font-variant-numeric:tabular-nums}.billingLinks{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.billingLinks a,.settings a,.record .actions a,.panel>a{color:#e8cf2a;font-size:12px;text-decoration:none}.settings details{min-width:0}.settings .record .actions{max-width:250px;align-items:flex-start}@media(max-width:600px){.settings .record .actions{max-width:none;justify-content:flex-start}.usageRows>div{font-size:12px}}
+
+/* Consistent, viewport-centred date/time controls in the review dialog. */
+.reviewPage .pickerTrigger{width:100%;min-width:0;min-height:44px;background:#101010;justify-content:center;padding:8px 5px;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;gap:6px}
+.pickerTrigger svg{flex:none;color:#e8cf2a}
+.picker{width:100%;max-width:380px;margin:0 auto}
+.pickerMonth{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;text-align:center;gap:8px;margin-bottom:12px}
+.pickerMonth strong{font-size:15px}
+.pickerCalendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.pickerCalendar>span{display:grid;place-items:center;min-height:25px;font-size:11px;color:#a9a9a0}
+.reviewPage .pickerCalendar button{min-width:0;min-height:38px;padding:3px;border-color:transparent;background:#101010;font-size:14px;font-variant-numeric:tabular-nums}
+.reviewPage .pickerCalendar button[aria-current=date]{border-color:#e8cf2a}
+.reviewPage .pickerCalendar button[aria-pressed=true]{background:#e8cf2a;border-color:#e8cf2a;color:#151515;font-weight:650}
+.pickerTime{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;width:100%;max-width:320px;margin:12px auto}
+.pickerTime>b{font-size:32px;color:#e8cf2a;margin-top:3px}
+.pickerTimeColumn{display:grid;gap:8px;min-width:0}
+.pickerTimeColumn label{display:grid;text-align:center;gap:8px;font-size:12px;color:#c5c5bd}
+.pickerTimeColumn input{width:100%;min-width:0;box-sizing:border-box;padding:12px 4px;background:#101010;color:#f4f4f0;border:1px solid #45453f;border-radius:9px;text-align:center;font:inherit;font-size:36px;font-variant-numeric:tabular-nums}
+.pickerStepper{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+@media(max-width:350px){.reviewPage .pickerTrigger{font-size:12px;gap:4px}.pickerCalendar{gap:2px}.reviewPage .pickerCalendar button{min-height:32px}}
