@@ -31,7 +31,7 @@
 .reviewEditRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .reviewPage .reviewConfirm{min-height:48px;width:100%;background:#e8cf2a;color:#151515;border-color:#e8cf2a;font-weight:650}
 .reviewFields label{display:grid;gap:4px;min-width:0;font-size:12px;color:#c5c5bd}
-.reviewFields input,.reviewFields textarea{box-sizing:border-box;min-width:0;width:100%;background:#101010;color:#f4f4f0;border:1px solid #45453f;border-radius:7px;padding:9px;font:inherit;font-size:16px;color-scheme:dark}
+.reviewFields input,.reviewFields textarea,.reviewFields select{box-sizing:border-box;min-width:0;width:100%;background:#101010;color:#f4f4f0;border:1px solid #45453f;border-radius:7px;padding:9px;font:inherit;font-size:16px;color-scheme:dark}
 .reviewWide{grid-column:1/-1}.reviewCard p{font-size:12px;color:#b9b9b0}
 .compactReview .reviewError{padding:10px;border:1px solid #756826;border-radius:9px;font-size:13px;color:#f1d97b}
 .compactReview footer{display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;font-size:11px;color:#a9a9a0}
@@ -73,3 +73,5 @@
 @media(min-width:700px) and (max-height:640px){.reviewTop,.compactReview{max-width:1000px}.compactReview{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px 20px}.reviewSummary{grid-column:1;grid-row:1}.reviewControls{grid-column:2;grid-row:1;overflow:auto;overscroll-behavior:contain;align-self:stretch}.compactReview footer{grid-column:1/-1;grid-row:2}.reviewForm{min-height:100%;grid-template-rows:auto auto 1fr}.reviewForm .reviewConfirm{align-self:end}}
 
 .workspaceNav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;border-bottom:1px solid #363630;padding-bottom:12px}.workspaceNav a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border:1px solid #444;border-radius:10px;color:#f4f4f0;text-decoration:none;background:#171716;font-size:14px}.workspaceNav a[aria-current=page]{border-color:#e8cf2a;color:#e8cf2a}.workspaceNav a:focus-visible{outline:2px solid #e8cf2a;outline-offset:3px}.sectionHeading{font-size:18px;margin:24px 0 12px}@media(max-width:600px){.workspaceNav a{flex:1;padding:8px;font-size:12px}.workspaceNav{gap:6px}}
+
+.usageRows{margin:8px 0;display:grid;gap:6px}.usageRows>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid #363630;padding:7px 0;font-size:13px}.usageRows dt{color:#c5c5bd}.usageRows dd{margin:0;color:#e8cf2a;font-weight:600;font-variant-numeric:tabular-nums}.billingLinks{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.billingLinks a,.settings a,.record .actions a,.panel>a{color:#e8cf2a;font-size:12px;text-decoration:none}.settings details{min-width:0}.settings .record .actions{max-width:250px;align-items:flex-start}@media(max-width:600px){.settings .record .actions{max-width:none;justify-content:flex-start}.usageRows>div{font-size:12px}}
