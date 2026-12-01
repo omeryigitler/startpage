@@ -25,6 +25,7 @@ import "./taurus-notes-v3.css";
 import "./taurus-notes-actions-fix.css";
 import "./taurus-management.css";
 import TaurusCommandBridge from "./TaurusCommandBridge";
+import {TaurusDialogs} from "./TaurusDialogs";
 import TaurusCommandEnhancements from "./TaurusCommandEnhancements";
 
 export const metadata: Metadata = {
@@ -54,7 +55,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" style={brandStyle}>
       <body>
-        {children}
+        <TaurusDialogs>{children}</TaurusDialogs>
         <TaurusCommandBridge />
         <TaurusCommandEnhancements />
       </body>

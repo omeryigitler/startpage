@@ -1,4 +1,5 @@
 "use client";
+import {useTaurusDialogs} from "./TaurusDialogs";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,Mail,ShieldCheck,CalendarDays,Clock,MapPin,Bell,Pencil,X} from "lucide-react";
@@ -16,7 +17,7 @@ function DatePicker({value,month,onMonth,onChange}:{value:string;month:string;on
  const shift=(n:number)=>onMonth(dateKey(new Date(Date.UTC(y,m+n,1))).slice(0,7));
  return <div className={styles.picker}>
  <div className={styles.pickerMonth}><button type="button" aria-label="Previous month" onClick={()=>shift(-1)}>‹</button><strong>{new Intl.DateTimeFormat("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(first)}</strong><button type="button" aria-label="Next month" onClick={()=>shift(1)}>›</button></div>
- <div className={styles.pickerCalendar}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day}>{day}</span>)}{Array.from({length:blank},(_,i)=><span key={"blank-"+i}/>)}{Array.from({length:days},(_,i)=>{const d=month+"-"+pad(i+1);return <button key={d} type="button" aria-label={readableDate(d)} aria-pressed={value===d} aria-current={d===maltaToday()?"date":undefined} onClick={()=>onChange(d)}>{i+1}</button>;})}</div>
+ <div className={styles.pickerCalendar}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day}>{day}</span>)}{Array.from({length:blank},(_,i)=><span key={"blank-"+i}/>)}{Array.from({length:days},(_,i)=>{const d=month+"-"+pad(i+1);return <button key={d} type="button" aria-label={readableDate(d)} disabled={d<maltaToday()} aria-pressed={value===d} aria-current={d===maltaToday()?"date":undefined} onClick={()=>onChange(d)}>{i+1}</button>;})}</div>
  </div>;
 }
 function TimePicker({hour,minute,onHour,onMinute}:{hour:string;minute:string;onHour:(v:string)=>void;onMinute:(v:string)=>void}){
@@ -26,11 +27,12 @@ function TimePicker({hour,minute,onHour,onMinute}:{hour:string;minute:string;onH
 function readableDate(date:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return "Date not confirmed";const d=new Date(date+"T12:00:00Z");return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Malta"}).format(d):"Date not confirmed";}
 function categoryLabel(s:Suggestion){return s.category==="expiration"?"Expiration":s.category==="deadline"?"Deadline":s.category==="meeting"?"Meeting proposal":s.category==="change"?"Schedule change":s.kind==="flight"?"Flight booking":s.kind==="appointment"?"Possible appointment":"Notification";}
 export default function EmailReview(){
+ const {confirmAction}=useTaurusDialogs();
  const [suggestion,setSuggestion]=useState<Suggestion|null>(null),[draft,setDraft]=useState(initial),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(""),[panel,setPanel]=useState<"source"|"edit"|"reminders"|"change"|null>(null);
  const [targetId,setTargetId]=useState(""),[changeAction,setChangeAction]=useState<"cancel"|"reschedule"|"">("");
  const selected=suggestion?.change?.candidates.find(a=>a.id===targetId);
  const [picker,setPicker]=useState<"date"|"time"|null>(null),[pickedDate,setPickedDate]=useState(""),[pickedMonth,setPickedMonth]=useState(""),[pickedHour,setPickedHour]=useState("00"),[pickedMinute,setPickedMinute]=useState("00");
- const openPicker=(kind:"date"|"time")=>{if(kind==="date"){const d=draft.date||maltaToday();setPickedDate(d);setPickedMonth(d.slice(0,7));}else{const [h,m]=(draft.time||"00:00").split(":");setPickedHour(h);setPickedMinute(m);}setPicker(kind);};
+ const openPicker=(kind:"date"|"time")=>{if(kind==="date"){const today=maltaToday();const d=draft.date&&draft.date>=today?draft.date:today;setPickedDate(d);setPickedMonth(d.slice(0,7));}else{const [h,m]=(draft.time||"00:00").split(":");setPickedHour(h);setPickedMinute(m);}setPicker(kind);};
  const validTime=/^\d{1,2}$/.test(pickedHour)&&/^\d{1,2}$/.test(pickedMinute)&&Number(pickedHour)<=23&&Number(pickedMinute)<=59;
  const applyPicker=()=>{if(picker==="date"&&pickedDate)setDraft(d=>({...d,date:pickedDate}));else if(picker==="time"&&validTime)setDraft(d=>({...d,time:pad(Number(pickedHour))+":"+pad(Number(pickedMinute))}));else return;setPicker(null);};
  const closePanel=()=>{setPicker(null);setPanel(null);};
@@ -51,7 +53,7 @@ export default function EmailReview(){
     if(!selected||!changeAction){setError("Select the existing appointment and requested action.");return;}
     if(changeAction==="reschedule"&&(!draft.date||!draft.time)){setError("Enter the confirmed new date and Malta time.");return;}
     const summary=selected.title+" · "+selected.date+" "+selected.time;
-    if(!window.confirm(changeAction==="cancel"?"Cancel "+summary+" and its pending reminders?":"Reschedule "+summary+" to "+draft.date+" "+draft.time+" (Malta), keeping the existing reminder offsets?"))return;
+    if(!await confirmAction(changeAction==="cancel"?"Cancel "+summary+" and its pending reminders?":"Reschedule "+summary+" to "+draft.date+" "+draft.time+" (Malta), keeping the existing reminder offsets?",{title:changeAction==="cancel"?"Cancel appointment":"Reschedule appointment",confirmLabel:changeAction==="cancel"?"Cancel appointment":"Reschedule",danger:changeAction==="cancel"}))return;
     changePayload={action:changeAction,appointmentId:selected.id,version:selected.version,date:draft.date,time:draft.time};
   }
   setBusy(true);setError("");
@@ -59,7 +61,7 @@ export default function EmailReview(){
   catch(e){setError(e instanceof Error?e.message:"Request failed.");}finally{setBusy(false);}
  }
  const deadline=suggestion?.category==="expiration"||suggestion?.category==="deadline",dateOnly=deadline&&!suggestion?.time;
- const dismiss=()=>{if(window.confirm("Dismiss this suggestion?"))void act("dismiss");};
+ const dismiss=async()=>{if(await confirmAction("Dismiss this suggestion? Your email will not be changed.",{title:"Dismiss suggestion",confirmLabel:"Dismiss"}))await act("dismiss");};
  const needsDetails=!draft.date||!draft.time||!draft.title.trim();
  const toggleReminder=(n:number,checked:boolean)=>setDraft(d=>({...d,reminderMinutes:checked?[...new Set([...d.reminderMinutes,n])]:d.reminderMinutes.filter(v=>v!==n)}));
  const choice=(o:{n:number;label:string})=><label key={o.n}><input type="checkbox" checked={draft.reminderMinutes.includes(o.n)} disabled={busy||(!draft.reminderMinutes.includes(o.n)&&draft.reminderMinutes.length>=5)} onChange={e=>toggleReminder(o.n,e.target.checked)}/>{dateOnly&&o.n===0?"At selected reminder time":o.label}</label>;
@@ -118,7 +120,7 @@ export default function EmailReview(){
  <label className={styles.reviewWide}>Notes<textarea maxLength={1000} rows={2} value={draft.notes} onChange={e=>setDraft(d=>({...d,notes:e.target.value}))}/></label>
  </div>{dateOnly&&<p>The selected time anchors your reminders; it is not the actual expiration time.</p>}</>}
  </div>
- <button type="button" className={styles.reviewConfirm} disabled={picker==="time"&&!validTime} onClick={()=>{if(picker){applyPicker();return;}if(panel==="edit"&&!needsDetails||panel==="change")setError("");closePanel();}}>Done</button>
+ <button type="button" className={styles.reviewConfirm} disabled={picker==="time"&&!validTime||picker==="date"&&pickedDate<maltaToday()} onClick={()=>{if(picker){applyPicker();return;}if(panel==="edit"&&!needsDetails||panel==="change")setError("");closePanel();}}>Done</button>
  </div>}
  </dialog>
  </main>;

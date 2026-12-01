@@ -1,16 +1,18 @@
 "use client";
+import {useTaurusDialogs} from "./TaurusDialogs";
 import {useEffect,useRef,useState} from "react";
 import {appointmentApi} from "./appointments-api";
 import styles from "./appointments.module.css";
 const endpoint="https://omeryigitler.com/api/agent?action=appointment-cron";
 export default function SchedulerSetup({verified,configured,available,onChanged}:{verified:boolean;configured:boolean;available:boolean;onChanged:()=>Promise<void>}){
+ const {confirmAction}=useTaurusDialogs();
   const key=useRef("");
   const [hasKey,setHasKey]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[error,setError]=useState("");
   useEffect(()=>{if(!hasKey)return;const timer=window.setTimeout(()=>{key.current="";setHasKey(false);},5*60000);return()=>window.clearTimeout(timer);},[hasKey]);
   useEffect(()=>()=>{key.current="";},[]);
   if(!available)return null;
   async function generate(){
-    if(configured&&!window.confirm("Rotate the scheduler key? The previous key will stop working immediately."))return;
+    if(configured&&!await confirmAction("Rotate the scheduler key? The previous key will stop working immediately.",{title:"Rotate scheduler key",confirmLabel:"Rotate key",danger:true}))return;
     setBusy(true);setError("");setStatus("");key.current="";setHasKey(false);
     try{const result=await appointmentApi<{authorization:string}>("scheduler-key",{});if(!/^Bearer taurus_cron_[A-Za-z0-9_-]{43}$/.test(result.authorization))throw Error("Invalid scheduler response.");key.current=result.authorization;setHasKey(true);setStatus("Key created. Copy it once before leaving this page.");await onChanged();}
     catch(e){setError(e instanceof Error?e.message:"Unable to create scheduler key.");}
@@ -21,7 +23,7 @@ export default function SchedulerSetup({verified,configured,available,onChanged}
     catch(e){setError(e instanceof Error?e.message:"Clipboard unavailable. Try again.");}
   }
   async function revoke(){
-    if(!window.confirm("Revoke the external scheduler key? Its automatic requests will stop."))return;
+    if(!await confirmAction("Revoke the external scheduler key? Its automatic requests will stop.",{title:"Revoke scheduler key",confirmLabel:"Revoke key",danger:true}))return;
     setBusy(true);setError("");setStatus("");key.current="";setHasKey(false);
     try{await appointmentApi("scheduler-revoke",{});await onChanged();setStatus("External scheduler key revoked.");}
     catch(e){setError(e instanceof Error?e.message:"Unable to revoke key.");}

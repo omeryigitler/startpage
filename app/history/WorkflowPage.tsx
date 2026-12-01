@@ -1,4 +1,5 @@
 "use client";
+import {useTaurusDialogs} from "../TaurusDialogs";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -197,6 +198,7 @@ export function WorkflowPage({ settings, videos, setSettings, onSave, saveState 
   onSave: () => void;
   saveState: SaveState;
 }) {
+  const {confirmAction,showNotice}=useTaurusDialogs();
   const workflow = settings.workflow || [];
   const [view, setView] = useState<WorkflowView>("tracker");
   const [tracking, setTracking] = useState<Record<string, TrackerEntry>>({});
@@ -268,15 +270,15 @@ export function WorkflowPage({ settings, videos, setSettings, onSave, saveState 
     setSettings({ ...settings, workflow: [...workflow, next] });
   }
 
-  function removeStep(index: number) {
+  async function removeStep(index: number) {
     const step = workflow[index];
     if (!step || workflow.length <= 1 || SYSTEM_STAGE_IDS.has(step.id)) return;
     const used = videos.filter((video) => video.status === step.name).length;
     if (used) {
-      window.alert(`${used} video${used === 1 ? " is" : "s are"} currently in “${step.name}”. Move them to another stage before deleting this stage.`);
+      await showNotice(`${used} video${used === 1 ? " is" : "s are"} currently in “${step.name}”. Move them to another stage before deleting this stage.`);
       return;
     }
-    if (!window.confirm(`Delete workflow stage “${step.name}”?`)) return;
+    if (!await confirmAction(`Delete workflow stage “${step.name}”?`)) return;
     setSettings({ ...settings, workflow: workflow.filter((_, current) => current !== index) });
   }
 
@@ -288,8 +290,8 @@ export function WorkflowPage({ settings, videos, setSettings, onSave, saveState 
     setSettings({ ...settings, workflow: next });
   }
 
-  function restoreDefaults() {
-    if (!window.confirm("Restore the default documentary workflow? Your current workflow edits will be replaced after you save.")) return;
+  async function restoreDefaults() {
+    if (!await confirmAction("Restore the default documentary workflow? Your current workflow edits will be replaced after you save.")) return;
     setSettings({ ...settings, workflow: cloneDefaultWorkflow() });
   }
 
@@ -298,7 +300,7 @@ export function WorkflowPage({ settings, videos, setSettings, onSave, saveState 
       await navigator.clipboard.writeText(value);
       setTrackerNotice("Copied to clipboard.");
     } catch {
-      window.alert("Clipboard access is unavailable in this browser.");
+      await showNotice("Clipboard access is unavailable in this browser.");
     }
   }
 
