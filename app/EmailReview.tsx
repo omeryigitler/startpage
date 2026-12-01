@@ -10,7 +10,7 @@ const initial={title:"",date:"",time:"",location:"",notes:"",reminderMinutes:[0]
 function readableDate(date:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return "Date not confirmed";const d=new Date(date+"T12:00:00Z");return Number.isFinite(d.getTime())?new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Malta"}).format(d):"Date not confirmed";}
 function categoryLabel(s:Suggestion){return s.category==="expiration"?"Expiration":s.category==="deadline"?"Deadline":s.category==="meeting"?"Meeting proposal":s.category==="change"?"Schedule change":s.kind==="flight"?"Flight booking":s.kind==="appointment"?"Possible appointment":"Notification";}
 export default function EmailReview(){
- const [suggestion,setSuggestion]=useState<Suggestion|null>(null),[draft,setDraft]=useState(initial),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(""),[panel,setPanel]=useState<"source"|"edit"|"reminders"|null>(null);
+ const [suggestion,setSuggestion]=useState<Suggestion|null>(null),[draft,setDraft]=useState(initial),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(""),[panel,setPanel]=useState<"source"|"edit"|"reminders"|"change"|null>(null);
  const [targetId,setTargetId]=useState(""),[changeAction,setChangeAction]=useState<"cancel"|"reschedule"|"">("");
  const selected=suggestion?.change?.candidates.find(a=>a.id===targetId);
  const dialogRef=useRef<HTMLDialogElement>(null);
@@ -61,17 +61,15 @@ export default function EmailReview(){
  {suggestion.category==="change"&&suggestion.change?<form className={styles.reviewForm} noValidate onSubmit={e=>{e.preventDefault();void act("accept");}}>
  <section className={styles.reviewCard}>
  <h2><CalendarDays size={17}/> Existing appointment</h2>
- <div className={styles.reviewFields}>
- <label className={styles.reviewWide}>Appointment<select value={targetId} disabled={busy} onChange={e=>setTargetId(e.target.value)}><option value="">Select appointment</option>{suggestion.change.candidates.map(a=><option key={a.id} value={a.id}>{a.date} {a.time} · {a.title}{a.linked?" · linked reference":""}</option>)}</select></label>
- <label className={styles.reviewWide}>Action<select value={changeAction} disabled={busy||!!suggestion.change.action} onChange={e=>setChangeAction(e.target.value as "cancel"|"reschedule"|"")}><option value="">Choose action</option><option value="cancel">Cancel appointment</option><option value="reschedule">Reschedule appointment</option></select></label>
- {changeAction==="reschedule"&&<><label>New date<input type="date" disabled={busy} value={draft.date} onChange={e=>setDraft(d=>({...d,date:e.target.value}))}/></label><label>New time (Malta)<input type="time" disabled={busy} value={draft.time} onChange={e=>setDraft(d=>({...d,time:e.target.value}))}/></label></>}
- </div>
+ <div className={styles.reviewFact}><span className={styles.reviewEllipsis}>{selected?selected.date+" "+selected.time+" · "+selected.title:"Select an upcoming appointment"}</span></div>
+ <small>{changeAction==="cancel"?"Cancel appointment":changeAction==="reschedule"?(draft.date&&draft.time?"New time: "+draft.date+" "+draft.time+" (Malta)":"New date and time required"):"Choose cancellation or reschedule"}</small>
+ <button type="button" className={styles.reviewTextButton} aria-haspopup="dialog" disabled={busy} onClick={()=>setPanel("change")}><Pencil size={15}/> {selected?"Edit change details":"Select appointment and change"}</button>
  <p>{suggestion.change.matchedId?"A unique booking reference matched this appointment. Verify it against the original email.":suggestion.change.candidates.length?"No unique reference match. Select the correct appointment yourself.":"No upcoming appointments are available to change."}</p>
  <small>{changeAction==="cancel"?"Pending reminders will be cancelled.":changeAction==="reschedule"?"Existing reminder offsets will be preserved. Past offsets will be skipped.":"Nothing changes until you confirm."}</small>
  </section>
  <div className={styles.reviewEditRow}><button type="button" disabled={busy} onClick={dismiss}>Dismiss</button></div>
  {error&&<p role="alert" className={styles.reviewError}>{error}</p>}
- <button type="submit" className={styles.reviewConfirm} disabled={busy||!selected||!changeAction}>{busy?"Saving…":changeAction==="cancel"?"Confirm cancellation":changeAction==="reschedule"?"Confirm reschedule":"Confirm change"}</button>
+ <button type="submit" className={styles.reviewConfirm} disabled={busy||!selected||!changeAction||(changeAction==="reschedule"&&(!draft.date||!draft.time))}>{busy?"Saving…":changeAction==="cancel"?"Confirm cancellation":changeAction==="reschedule"?"Confirm reschedule":"Confirm change"}</button>
  </form>:suggestion.kind!=="notice"?<form className={styles.reviewForm} noValidate onSubmit={e=>{e.preventDefault();void act("accept");}}>
  <section className={styles.reviewCard}><h2><Bell size={17}/> Remind me</h2><div className={styles.reviewChoices}>{offsets.slice(0,5).map(choice)}</div><button className={styles.reviewTextButton} type="button" aria-haspopup="dialog" onClick={()=>setPanel("reminders")}>More options{draft.reminderMinutes.some(n=>offsets.slice(5).some(o=>o.n===n))?" · Additional reminder selected":""}</button></section>
  <div className={styles.reviewEditRow}><button type="button" aria-haspopup="dialog" onClick={()=>setPanel("edit")}><Pencil size={15}/> {needsDetails?"Complete details":"Edit details"}</button><button type="button" disabled={busy} onClick={dismiss}>Dismiss</button></div>
@@ -82,9 +80,13 @@ export default function EmailReview(){
  </section>
  <dialog ref={dialogRef} className={styles.reviewDialog} aria-labelledby="email-review-dialog-title" onClose={()=>setPanel(null)} onCancel={()=>setPanel(null)} onClick={e=>{if(e.target===e.currentTarget)setPanel(null);}}>
  {suggestion&&panel&&<div className={styles.reviewDialogInner}>
- <header><h2 id="email-review-dialog-title">{panel==="source"?"Suggestion details":panel==="edit"?(deadline?"Reminder details":"Appointment details"):"Reminder options"}</h2><button type="button" aria-label="Close dialog" onClick={()=>setPanel(null)}><X size={20}/></button></header>
+ <header><h2 id="email-review-dialog-title">{panel==="source"?"Suggestion details":panel==="change"?"Confirm change details":panel==="edit"?(deadline?"Reminder details":"Appointment details"):"Reminder options"}</h2><button type="button" aria-label="Close dialog" onClick={()=>setPanel(null)}><X size={20}/></button></header>
  <div className={styles.reviewDialogBody}>
- {panel==="source"?<><h3>{draft.title}</h3><p><strong>Location:</strong> {draft.location||"Not specified"}</p><p><strong>From:</strong> {suggestion.source?.sender||"Not available"}</p><p><strong>Subject:</strong> {suggestion.source?.subject||"Not available"}</p><p>{suggestion.reviewReason}</p><p>Confirm the date, timezone and intent against the original email.</p></>:panel==="reminders"?<div className={styles.reviewChoices}>{offsets.map(choice)}</div>:<>
+ {panel==="source"?<><h3>{draft.title}</h3><p><strong>Location:</strong> {draft.location||"Not specified"}</p><p><strong>From:</strong> {suggestion.source?.sender||"Not available"}</p><p><strong>Subject:</strong> {suggestion.source?.subject||"Not available"}</p><p>{suggestion.reviewReason}</p><p>Confirm the date, timezone and intent against the original email.</p></>:panel==="change"&&suggestion.change?<> <div className={styles.reviewFields}>
+ <label className={styles.reviewWide}>Appointment<select value={targetId} disabled={busy} onChange={e=>setTargetId(e.target.value)}><option value="">Select appointment</option>{suggestion.change.candidates.map(a=><option key={a.id} value={a.id}>{a.date} {a.time} · {a.title}{a.linked?" · linked reference":""}</option>)}</select></label>
+ <label className={styles.reviewWide}>Action<select value={changeAction} disabled={busy||!!suggestion.change.action} onChange={e=>setChangeAction(e.target.value as "cancel"|"reschedule"|"")}><option value="">Choose action</option><option value="cancel">Cancel appointment</option><option value="reschedule">Reschedule appointment</option></select></label>
+ {changeAction==="reschedule"&&<><label>New date<input type="date" disabled={busy} value={draft.date} onChange={e=>setDraft(d=>({...d,date:e.target.value}))}/></label><label>New time (Malta)<input type="time" disabled={busy} value={draft.time} onChange={e=>setDraft(d=>({...d,time:e.target.value}))}/></label></>}
+ </div><p>Check the original email. Nothing changes until you confirm on the review screen.</p></>:panel==="reminders"?<div className={styles.reviewChoices}>{offsets.map(choice)}</div>:<>
  <div className={styles.reviewFields}>
  <label>Title<input maxLength={160} value={draft.title} onChange={e=>setDraft(d=>({...d,title:e.target.value}))}/></label>
  <label>Location<input maxLength={240} value={draft.location} onChange={e=>setDraft(d=>({...d,location:e.target.value}))}/></label>
@@ -93,7 +95,7 @@ export default function EmailReview(){
  <label className={styles.reviewWide}>Notes<textarea maxLength={1000} rows={2} value={draft.notes} onChange={e=>setDraft(d=>({...d,notes:e.target.value}))}/></label>
  </div>{dateOnly&&<p>The selected time anchors your reminders; it is not the actual expiration time.</p>}</>}
  </div>
- <button type="button" className={styles.reviewConfirm} onClick={()=>{if(panel==="edit"&&!needsDetails)setError("");setPanel(null);}}>Done</button>
+ <button type="button" className={styles.reviewConfirm} onClick={()=>{if(panel==="edit"&&!needsDetails||panel==="change")setError("");setPanel(null);}}>Done</button>
  </div>}
  </dialog>
  </main>;
