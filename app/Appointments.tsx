@@ -1,7 +1,7 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,ArrowUpRight,Bell,CalendarDays,Plus,Sparkles} from "lucide-react";
+import {ArrowLeft,ArrowUpRight,Bell,CalendarDays,Clock,Plus,Sparkles,X} from "lucide-react";
 import {appointmentApi} from "./appointments-api";
 import styles from "./appointments.module.css";
 import SchedulerSetup from "./SchedulerSetup";
@@ -13,6 +13,28 @@ type Appointment={category?:string;dateOnly?:boolean;seriesFrequency?:string;ser
 type Draft={recurrence?:{frequency:"daily"|"weekly"|"monthly";count:number};id?:string;title:string;date:string;time:string;location:string;notes:string;reminderMinutes:number[]};
 const initial:Draft={title:"",date:"",time:"",location:"",notes:"",reminderMinutes:[1440]};
 const options=[{n:0,label:"At appointment time"},{n:5,label:"5 minutes before"},{n:15,label:"15 minutes before"},{n:30,label:"30 minutes before"},{n:60,label:"1 hour before"},{n:120,label:"2 hours before"},{n:1440,label:"1 day before"},{n:2880,label:"2 days before"},{n:10080,label:"1 week before"}];
+const pad=(n:number)=>String(n).padStart(2,"0");
+function maltaToday(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Malta",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
+function monthShift(value:string,n:number){const [y,m]=value.split("-").map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);}
+function monthLabel(value:string){return new Intl.DateTimeFormat("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(value+"-01T12:00:00Z"));}
+function dateLabel(value:string){return new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));}
+function AppointmentPicker({kind,date,time,onSelect,onClose}:{kind:"date"|"time";date:string;time:string;onSelect:(value:string)=>void;onClose:()=>void}){
+ const today=maltaToday(),initialDate=date&&date>=today?date:today;
+ const [pickedDate,setPickedDate]=useState(initialDate),[month,setMonth]=useState(initialDate.slice(0,7));
+ const [hour,setHour]=useState(time.split(":")[0]||"00"),[minute,setMinute]=useState(time.split(":")[1]||"00");
+ const ref=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const dialog=ref.current;if(dialog&&!dialog.open)dialog.showModal();return()=>{if(dialog?.open)dialog.close();};},[]);
+ const [y,m]=month.split("-").map(Number),first=new Date(Date.UTC(y,m-1,1)),blank=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(y,m,0)).getUTCDate();
+ const validTime=/^\d{1,2}$/.test(hour)&&/^\d{1,2}$/.test(minute)&&Number(hour)<=23&&Number(minute)<=59;
+ const column=(label:string,value:string,set:(v:string)=>void,limit:number)=><div className={styles.pickerTimeColumn}><label>{label}<input aria-label={label} type="text" inputMode="numeric" autoComplete="off" maxLength={2} style={{fontSize:36,textAlign:"center",boxSizing:"border-box",padding:"12px 4px"}} value={value} onChange={e=>{if(/^\d{0,2}$/.test(e.target.value))set(e.target.value);}} onBlur={()=>{if(value!==""&&Number(value)<=limit)set(pad(Number(value)));}}/></label><div className={styles.pickerStepper}><button type="button" aria-label={"Decrease "+label.toLowerCase()} onClick={()=>set(pad((Number(value||0)+limit)%(limit+1)))}>−</button><button type="button" aria-label={"Increase "+label.toLowerCase()} onClick={()=>set(pad((Number(value||0)+1)%(limit+1)))}>+</button></div></div>;
+ return <dialog ref={ref} className={styles.reviewDialog} aria-labelledby="appointment-picker-title" onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+ <div className={styles.reviewDialogInner}><header><h2 id="appointment-picker-title">{kind==="date"?"Select date":"Select time (Malta)"}</h2><button type="button" aria-label="Close dialog" onClick={onClose}><X size={20}/></button></header>
+ <div className={styles.reviewDialogBody}>{kind==="date"?<div className={styles.picker}>
+ <div className={styles.pickerMonth}><button type="button" aria-label="Previous month" disabled={month<=today.slice(0,7)} onClick={()=>setMonth(v=>monthShift(v,-1))}>‹</button><strong>{monthLabel(month)}</strong><button type="button" aria-label="Next month" onClick={()=>setMonth(v=>monthShift(v,1))}>›</button></div>
+ <div className={styles.pickerCalendar}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day}>{day}</span>)}{Array.from({length:blank},(_,i)=><span key={"blank-"+i}/>)}{Array.from({length:days},(_,i)=>{const d=month+"-"+pad(i+1);return <button key={d} type="button" aria-label={dateLabel(d)} disabled={d<today} aria-pressed={pickedDate===d} aria-current={d===today?"date":undefined} style={{minWidth:0,minHeight:38,padding:3,fontSize:14,background:pickedDate===d?"#e8cf2a":"#101010",color:pickedDate===d?"#151515":undefined,borderColor:pickedDate===d||d===today?"#e8cf2a":"transparent"}} onClick={()=>setPickedDate(d)}>{i+1}</button>;})}</div>
+ </div>:<div className={styles.pickerTime}><div>{column("Hour",hour,setHour,23)}</div><b aria-hidden="true">:</b><div>{column("Minute",minute,setMinute,59)}</div></div>}</div>
+ <button type="button" className={styles.primary} style={{minHeight:46,width:"100%"}} disabled={kind==="time"?!validTime:!pickedDate||pickedDate<today} onClick={()=>onSelect(kind==="date"?pickedDate:pad(Number(hour))+":"+pad(Number(minute)))}>Done</button></div></dialog>;
+}
 function when(a:Appointment){return new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Malta"}).format(new Date(a.startsAt));}
 function offset(n:number){return n===0?"At appointment time":n%1440===0?n/1440+" day(s) before":n%60===0?n/60+" hour(s) before":n+" minute(s) before";}
 function useAppointments(enabled=true){
@@ -32,10 +54,11 @@ export default function Appointments({view="schedule"}:{view?:"schedule"|"sugges
   const {items,error,loading,refresh}=useAppointments(view!=="suggestions");
   useEffect(()=>{if(view!=="schedule")return;const url=new URL(window.location.href);const review=url.searchParams.get("mailReview");if(review&&/^[a-f0-9]{64}$/.test(review)){window.location.replace("/appointments/email?id="+encodeURIComponent(review));return;}if(url.searchParams.has("mail"))window.location.replace("/appointments/settings"+url.search+url.hash);},[view]);
   const [draft,setDraft]=useState<Draft|null>(null),[tab,setTab]=useState("upcoming"),[command,setCommand]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failure,setFailure]=useState("");
+  const [picker,setPicker]=useState<"date"|"time"|null>(null);
   const [confirmation,setConfirmation]=useState<string|null>(null),[health,setHealth]=useState(""),[verificationCode,setVerificationCode]=useState(""),[awaitingCode,setAwaitingCode]=useState(false);
   const [schedulerHealth,setSchedulerHealth]=useState<ConnectionHealth|null>(null);
   useEffect(()=>{if(view==="suggestions")return;let stopped=false;let inFlight=false;const poll=async()=>{if(stopped||inFlight||document.visibilityState!=="visible")return;inFlight=true;try{const health=await appointmentApi<ConnectionHealth>("health");if(!stopped)setSchedulerHealth(health);if(health.telegramVerified&&health.automaticHealthy===false){await appointmentApi("dispatch",{});}if(!stopped)await refresh();}catch{/* The manual connection check displays explicit errors. */}finally{inFlight=false;}};void poll();const timer=window.setInterval(poll,60000);document.addEventListener("visibilitychange",poll);return()=>{stopped=true;window.clearInterval(timer);document.removeEventListener("visibilitychange",poll);};},[refresh,view]);
-  const [day,setDay]=useState(""),[month,setMonth]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Malta",year:"numeric",month:"2-digit"}).format(new Date()).replace("/","-"));
+  const [day,setDay]=useState(""),[month,setMonth]=useState(()=>maltaToday().slice(0,7));
   const upcoming=items.filter(a=>a.status==="scheduled"&&a.startsAt>=Date.now());
   const history=items.filter(a=>a.status!=="scheduled"||a.startsAt<Date.now());
   const visible=(tab==="history"?history:upcoming).filter(a=>!day||a.date===day);
@@ -57,14 +80,14 @@ export default function Appointments({view="schedule"}:{view?:"schedule"|"sugges
         <h2>{draft.id?"Edit appointment":"New appointment"}</h2><div className={styles.fields}>
           <label>Title<input required maxLength={160} value={draft.title} onChange={e=>change("title",e.target.value)}/></label>
           <label>Location<input maxLength={240} value={draft.location} onChange={e=>change("location",e.target.value)}/></label>
-          <label>Date<input required type="date" value={draft.date} onChange={e=>change("date",e.target.value)}/></label>
-          <label>Time (Malta)<input required type="time" value={draft.time} onChange={e=>change("time",e.target.value)}/></label>
+          <label>Date<button type="button" aria-haspopup="dialog" disabled={busy} onClick={()=>setPicker("date")} style={{background:"#101010",minHeight:44}}><CalendarDays size={16} color="#e8cf2a"/>{draft.date?dateLabel(draft.date):"Select date"}</button></label>
+          <label>Time (Malta)<button type="button" aria-haspopup="dialog" disabled={busy} onClick={()=>setPicker("time")} style={{background:"#101010",minHeight:44}}><Clock size={16} color="#e8cf2a"/>{draft.time||"Select time"}</button></label>
         </div>{!draft.id&&<div className={styles.fields}><label>Repeat<select value={draft.recurrence?.frequency||"none"} onChange={e=>{const value=e.target.value;setDraft(d=>d?{...d,recurrence:value==="none"?undefined:{frequency:value as "daily"|"weekly"|"monthly",count:d.recurrence?.count||4}}:d);}}><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>{draft.recurrence&&<label>Number of occurrences<input type="number" min={2} max={24} required value={draft.recurrence.count} onChange={e=>{const count=Number(e.target.value);setDraft(d=>d?.recurrence?{...d,recurrence:{...d.recurrence,count}}:d);}}/></label>}</div>}<label>Notes<textarea maxLength={1000} value={draft.notes} onChange={e=>change("notes",e.target.value)}/></label>
         <fieldset><legend>Telegram reminders (up to five)</legend><div className={styles.options}>{[...options,...draft.reminderMinutes.filter(n=>!options.some(o=>o.n===n)).map(n=>({n,label:offset(n)}))].map(o=><label key={o.n}><input type="checkbox" checked={draft.reminderMinutes.includes(o.n)} onChange={e=>setDraft(d=>d?{...d,reminderMinutes:e.target.checked?[...d.reminderMinutes,o.n].slice(0,5):d.reminderMinutes.filter(n=>n!==o.n)}:d)}/>{o.label}</label>)}</div></fieldset>
-        <div className={styles.actions}><button type="button" onClick={()=>setDraft(null)}>Close</button><button className={styles.primary} disabled={busy}>Save appointment</button></div>
+        <div className={styles.actions}><button type="button" onClick={()=>setDraft(null)}>Close</button><button className={styles.primary} disabled={busy||!draft.date||!draft.time||!draft.title.trim()}>Save appointment</button></div>
       </form>}
       <div className={styles.filters}><div><button aria-pressed={tab==="upcoming"} onClick={()=>{setTab("upcoming");setDay("");}}>Upcoming</button><button aria-pressed={tab==="history"} onClick={()=>{setTab("history");setDay("");}}>History</button><button aria-pressed={tab==="calendar"} onClick={()=>{setTab("calendar");setDay("");}}>Calendar</button></div>{day&&<button onClick={()=>setDay("")}>Clear date</button>}</div>
-      {tab==="calendar"&&<section className={styles.panel}><label>Calendar month<input type="month" value={month} onChange={e=>{setMonth(e.target.value);setDay("");}}/></label><div className={styles.calendar}>{Array.from({length:31},(_,i)=>i+1).filter(d=>{const [y,m]=month.split("-").map(Number);return d<=new Date(y,m,0).getDate();}).map(d=>{const key=month+"-"+String(d).padStart(2,"0");const count=items.filter(a=>a.status==="scheduled"&&a.date===key).length;return <button key={key} aria-pressed={day===key} onClick={()=>setDay(key)}>{d}{count>0&&<small>{count} event(s)</small>}</button>;})}</div></section>}
+      {tab==="calendar"&&<section className={styles.panel}><div className={styles.pickerMonth}><button type="button" aria-label="Previous month" onClick={()=>{setMonth(v=>monthShift(v,-1));setDay("");}}>‹</button><strong>{monthLabel(month)}</strong><button type="button" aria-label="Next month" onClick={()=>{setMonth(v=>monthShift(v,1));setDay("");}}>›</button></div><div className={styles.calendar}>{Array.from({length:31},(_,i)=>i+1).filter(d=>{const [y,m]=month.split("-").map(Number);return d<=new Date(y,m,0).getDate();}).map(d=>{const key=month+"-"+String(d).padStart(2,"0");const count=items.filter(a=>a.status==="scheduled"&&a.date===key).length;return <button key={key} aria-pressed={day===key} onClick={()=>setDay(key)}>{d}{count>0&&<small>{count} event(s)</small>}</button>;})}</div></section>}
       {loading?<p>Loading appointments...</p>:!visible.length?<p className={styles.empty}>No appointments to display.</p>:visible.map(a=><article key={a.id} className={styles.record}><div className={styles.date}><b>{a.date.slice(-2)}</b><small>{new Date(a.startsAt).toLocaleString("en-GB",{month:"short",timeZone:"Europe/Malta"})}</small></div><div className={styles.details}><h2>{a.title}</h2>{a.category&&a.category!=="appointment"&&<small>{a.category==="expiration"?"Expiration":a.category==="deadline"?"Deadline":a.category==="flight"?"Flight":"Meeting"}</small>}{a.seriesFrequency&&<small>Recurring · {a.seriesFrequency} · occurrence {a.seriesIndex}</small>}<p>{when(a)}{a.dateOnly?" · Selected reminder reference time":""}{a.location?" · "+a.location:""}</p>{a.notes&&<p>{a.notes}</p>}<div className={styles.reminders}>{a.reminders.map(r=><span key={r.minutes}><Bell size={13}/>{offset(r.minutes)} · {r.state}</span>)}</div></div><div className={styles.actions}>{a.status==="scheduled"&&a.startsAt>Date.now()&&<button onClick={()=>edit(a)}>Edit</button>}{a.status==="scheduled"&&<><button disabled={busy} onClick={()=>void run(async()=>{await appointmentApi("transition",{id:a.id,status:"completed"});})}>Complete</button><button disabled={busy} onClick={()=>{if(window.confirm("Cancel this appointment and its pending reminders?"))void run(async()=>{await appointmentApi("transition",{id:a.id,status:"cancelled"});});}}>Cancel</button></>}<small>{a.status}</small></div></article>)}
       </>}
       {view==="suggestions"&&<EmailSuggestions view="suggestions"/>}
@@ -79,5 +102,6 @@ export default function Appointments({view="schedule"}:{view?:"schedule"|"sugges
       </>}
       <footer>TAURUS OS · PRIVATE APPOINTMENTS · MALTA TIME</footer>
     </section>
+    {draft&&picker&&<AppointmentPicker key={picker} kind={picker} date={draft.date} time={draft.time} onClose={()=>setPicker(null)} onSelect={value=>{change(picker,value);setPicker(null);}}/>}
   </main>;
 }
