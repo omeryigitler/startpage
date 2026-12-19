@@ -63,3 +63,31 @@ review, proposal, concept and handoff with explicitly labelled fixture AI/mail.
 It also refreshed a saved review and downloaded a real Chromium-generated PDF.
 No real company emails were sent or production free-project confirmations made.
 Backend deterministic/security tests and live directory checks run in CI.
+
+
+## Studio operations extension (development branch)
+
+The portfolio backend remains the canonical store for messages, clients, quotes
+and projects. Startpage is the authenticated workspace; do not introduce a
+second CRM or store customer records in Git or localStorage.
+
+Delivery order:
+1. Verify incoming message linkage and reuse existing client/project/quote IDs.
+   Preserve existing workflow stages and distinguish a draft from an agreement.
+2. Add owner-approved onboarding invitations scoped to one project, with
+   cryptographically random tokens stored only as hashes, expiration, revocation
+   and atomic single-use submission. Public responses must not expose internal
+   project records. No automatic email sending.
+3. Extend the existing project detail with onboarding status, account ownership,
+   provider/project references, renewal dates and handover checklist. Never
+   collect passwords, API keys or recovery codes. Domain ownership defaults to
+   the client; other ownership is explicitly selected.
+4. Keep existing finance, documents, Studio, Pricing and Gateway behavior.
+
+Both repositories use feature/studio-operations. Preview must not write to
+production Firestore or send real mail. The current embedded workspace and API
+use the production portfolio origin; before enabling a connected preview,
+configure a separately authorized preview origin and isolated test data.
+Do not relax the production Origin allowlist or Gateway authentication.
+Validate duplicate submissions, expired/revoked invitations, unauthorized
+access, existing record preservation and mobile usability before release.
