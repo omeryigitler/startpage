@@ -1,6 +1,6 @@
 "use client";
 import {createContext,useCallback,useContext,useEffect,useRef,useState,type ReactNode,type CSSProperties} from "react";
-import {CalendarDays,X} from "lucide-react";
+import {X} from "lucide-react";
 import styles from "./appointments.module.css";
 type Options={title?:string;confirmLabel?:string;danger?:boolean};
 type Request={message:string;title:string;confirmLabel:string;danger:boolean;notice:boolean};
@@ -26,22 +26,3 @@ export function TaurusDialogs({children}:{children:ReactNode}){
  </dialog></Context.Provider>;
 }
 export function useTaurusDialogs(){const ctx=useContext(Context);if(!ctx)throw Error("TaurusDialogs provider is missing.");return ctx;}
-function today(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Malta",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
-function monthStart(month:string){const [y,m]=month.split("-").map(Number);return new Date(Date.UTC(y,m-1,1));}
-function dateLabel(date:string){return new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z"));}
-export function TaurusDateField({value,onChange}:{value:string;onChange:(value:string)=>void}){
- const [open,setOpen]=useState(false),[selected,setSelected]=useState(""),[month,setMonth]=useState(today().slice(0,7));
- const ref=useRef<HTMLDialogElement>(null);
- const start=()=>{const date=/^\d{4}-\d{2}-\d{2}$/.test(value)?value:today();setSelected(date);setMonth(date.slice(0,7));setOpen(true);};
- const close=()=>{if(ref.current?.open)ref.current.close();setOpen(false);};
- useEffect(()=>{if(open&&ref.current&&!ref.current.open)ref.current.showModal();},[open]);
- const first=monthStart(month),y=first.getUTCFullYear(),m=first.getUTCMonth(),blank=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(y,m+1,0)).getUTCDate();
- const shift=(n:number)=>setMonth(new Date(Date.UTC(y,m+n,1)).toISOString().slice(0,7));
- return <><button type="button" aria-haspopup="dialog" style={{...btn,width:"100%"}} onClick={start}><CalendarDays size={16} color="#e8cf2a"/>{value?dateLabel(value):"Select date"}</button>
- <dialog ref={ref} className={styles.reviewDialog} aria-label="Select date" onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===e.currentTarget)close();}}>
- {open&&<div className={styles.reviewDialogInner}><header><h2>Select date</h2><button type="button" aria-label="Close calendar" style={btn} onClick={close}><X size={18}/></button></header><div className={styles.reviewDialogBody}><div className={styles.picker}>
- <div className={styles.pickerMonth}><button type="button" style={btn} aria-label="Previous month" onClick={()=>shift(-1)}>‹</button><strong>{new Intl.DateTimeFormat("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(first)}</strong><button type="button" style={btn} aria-label="Next month" onClick={()=>shift(1)}>›</button></div>
- <div className={styles.pickerCalendar}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=><span key={d}>{d}</span>)}{Array.from({length:blank},(_,i)=><span key={"blank-"+i}/>)}{Array.from({length:days},(_,i)=>{const d=month+"-"+String(i+1).padStart(2,"0");return <button key={d} type="button" aria-label={dateLabel(d)} aria-pressed={selected===d} aria-current={d===today()?"date":undefined} style={{...(selected===d?primary:btn),minWidth:0,minHeight:36,padding:2,fontSize:14,borderColor:selected===d||d===today()?"#e8cf2a":"transparent"}} onClick={()=>setSelected(d)}>{i+1}</button>;})}</div>
- </div></div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><button type="button" style={btn} onClick={()=>{onChange("");close();}}>Clear</button><button type="button" style={primary} onClick={()=>{onChange(selected);close();}}>Done</button></div></div>}
- </dialog></>;
-}

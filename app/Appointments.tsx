@@ -1,4 +1,5 @@
 "use client";
+import {TaurusCalendar, maltaToday, dateLabel} from "./TaurusCalendar";
 import {useTaurusDialogs} from "./TaurusDialogs";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -15,25 +16,19 @@ type Draft={recurrence?:{frequency:"daily"|"weekly"|"monthly";count:number};id?:
 const initial:Draft={title:"",date:"",time:"",location:"",notes:"",reminderMinutes:[1440]};
 const options=[{n:0,label:"At appointment time"},{n:5,label:"5 minutes before"},{n:15,label:"15 minutes before"},{n:30,label:"30 minutes before"},{n:60,label:"1 hour before"},{n:120,label:"2 hours before"},{n:1440,label:"1 day before"},{n:2880,label:"2 days before"},{n:10080,label:"1 week before"}];
 const pad=(n:number)=>String(n).padStart(2,"0");
-function maltaToday(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Malta",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
 function monthShift(value:string,n:number){const [y,m]=value.split("-").map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);}
 function monthLabel(value:string){return new Intl.DateTimeFormat("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(value+"-01T12:00:00Z"));}
-function dateLabel(value:string){return new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));}
 function AppointmentPicker({kind,date,time,onSelect,onClose}:{kind:"date"|"time";date:string;time:string;onSelect:(value:string)=>void;onClose:()=>void}){
  const today=maltaToday(),initialDate=date&&date>=today?date:today;
- const [pickedDate,setPickedDate]=useState(initialDate),[month,setMonth]=useState(initialDate.slice(0,7));
+ const [pickedDate,setPickedDate]=useState(initialDate);
  const [hour,setHour]=useState(time.split(":")[0]||"00"),[minute,setMinute]=useState(time.split(":")[1]||"00");
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const dialog=ref.current;if(dialog&&!dialog.open)dialog.showModal();return()=>{if(dialog?.open)dialog.close();};},[]);
- const [y,m]=month.split("-").map(Number),first=new Date(Date.UTC(y,m-1,1)),blank=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(y,m,0)).getUTCDate();
  const validTime=/^\d{1,2}$/.test(hour)&&/^\d{1,2}$/.test(minute)&&Number(hour)<=23&&Number(minute)<=59;
  const column=(label:string,value:string,set:(v:string)=>void,limit:number)=><div className={styles.pickerTimeColumn}><label>{label}<input aria-label={label} type="text" inputMode="numeric" autoComplete="off" maxLength={2} style={{fontSize:36,textAlign:"center",boxSizing:"border-box",padding:"12px 4px"}} value={value} onChange={e=>{if(/^\d{0,2}$/.test(e.target.value))set(e.target.value);}} onBlur={()=>{if(value!==""&&Number(value)<=limit)set(pad(Number(value)));}}/></label><div className={styles.pickerStepper}><button type="button" aria-label={"Decrease "+label.toLowerCase()} onClick={()=>set(pad((Number(value||0)+limit)%(limit+1)))}>−</button><button type="button" aria-label={"Increase "+label.toLowerCase()} onClick={()=>set(pad((Number(value||0)+1)%(limit+1)))}>+</button></div></div>;
  return <dialog ref={ref} className={styles.reviewDialog} aria-labelledby="appointment-picker-title" onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
  <div className={styles.reviewDialogInner}><header><h2 id="appointment-picker-title">{kind==="date"?"Select date":"Select time (Malta)"}</h2><button type="button" aria-label="Close dialog" onClick={onClose}><X size={20}/></button></header>
- <div className={styles.reviewDialogBody}>{kind==="date"?<div className={styles.picker}>
- <div className={styles.pickerMonth}><button type="button" aria-label="Previous month" disabled={month<=today.slice(0,7)} onClick={()=>setMonth(v=>monthShift(v,-1))}>‹</button><strong>{monthLabel(month)}</strong><button type="button" aria-label="Next month" onClick={()=>setMonth(v=>monthShift(v,1))}>›</button></div>
- <div className={styles.pickerCalendar}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day}>{day}</span>)}{Array.from({length:blank},(_,i)=><span key={"blank-"+i}/>)}{Array.from({length:days},(_,i)=>{const d=month+"-"+pad(i+1);return <button key={d} type="button" aria-label={dateLabel(d)} disabled={d<today} aria-pressed={pickedDate===d} aria-current={d===today?"date":undefined} style={{minWidth:0,minHeight:38,padding:3,fontSize:14,background:pickedDate===d?"#e8cf2a":"#101010",color:pickedDate===d?"#151515":undefined,borderColor:pickedDate===d||d===today?"#e8cf2a":"transparent"}} onClick={()=>setPickedDate(d)}>{i+1}</button>;})}</div>
- </div>:<div className={styles.pickerTime}><div>{column("Hour",hour,setHour,23)}</div><b aria-hidden="true">:</b><div>{column("Minute",minute,setMinute,59)}</div></div>}</div>
+ <div className={styles.reviewDialogBody}>{kind==="date"?<TaurusCalendar value={pickedDate} min={today} onChange={setPickedDate}/>:<div className={styles.pickerTime}><div>{column("Hour",hour,setHour,23)}</div><b aria-hidden="true">:</b><div>{column("Minute",minute,setMinute,59)}</div></div>}</div>
  <button type="button" className={styles.primary} style={{minHeight:46,width:"100%"}} disabled={kind==="time"?!validTime:!pickedDate||pickedDate<today} onClick={()=>onSelect(kind==="date"?pickedDate:pad(Number(hour))+":"+pad(Number(minute)))}>Done</button></div></dialog>;
 }
 function when(a:Appointment){return new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Malta"}).format(new Date(a.startsAt));}

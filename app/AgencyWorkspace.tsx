@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ArrowDownLeft, ArrowRight, Bot, BriefcaseBusiness, Check, CirclePause, ExternalLink, FileText, FolderKanban, Globe2, Inbox, LayoutDashboard, Plus, RefreshCw, Search, Settings2, ShieldCheck, Users, Wallet, X } from "lucide-react";
 import { AGENCY_ORIGIN, agencySections, type AgencySection, type Prospect, type StudioRecords, type StudioStatus } from "./agency-model";
 import styles from "./agency.module.css";
+import { TaurusDateDialog, validDay, type DateOptions } from "./TaurusCalendar";
 import { Select, NumberControl } from "./AgencyControls";
 import PricingPlugin from "./PricingPlugin";
 import AgencyPipeline from "./AgencyPipeline";
@@ -15,29 +16,59 @@ const icons = { overview: LayoutDashboard, sales: BriefcaseBusiness, studio: Bot
 const stageLabels: Record<string, string> = { Discovery: "Discovery", Research: "Research", Qualified: "Qualified", Demo: "Demo", Proposal: "Proposal", Contacted: "Contacted", Meeting: "Meeting", Negotiation: "Negotiation", Won: "Won", Lost: "Lost" };
 const statusLabels: Record<string, string> = { review: "Ready for review", approved: "Approved", running: "Running", paused: "Paused", queued: "Queued", cancelled: "Cancelled", completed: "Completed", failed: "Failed" };
 
-function LegacyAdmin({ view, title, onPricing }: { view: string; title: string; onPricing: (context: Record<string, unknown>) => void }) {
+function AgencyFrame({ view, title, onPricing }: { view: string; title: string; onPricing: (context: Record<string, unknown>) => void }) {
   const initialView = useRef(view);
+  const [calendar, setCalendar] = useState<DateOptions | null>(null);
+  const reply = useRef<MessagePort | null>(null);
+  const finishDate = useCallback((value: string | null) => {
+    reply.current?.postMessage(value);
+    reply.current?.close();
+    reply.current = null;
+    setCalendar(null);
+  }, []);
   const frame = useRef<HTMLIFrameElement>(null);
   const latestView = useRef(view);
   const [ready, setReady] = useState(false);
   const [delayed, setDelayed] = useState(false);
   latestView.current = view;
   useEffect(() => {
+    let connected = false;
     const timer = window.setTimeout(() => setDelayed(true), 14000);
     function onMessage(event: MessageEvent) {
       if (event.origin !== AGENCY_ORIGIN || event.source !== frame.current?.contentWindow) return;
       if (event.data?.type === "taurus:agency:open-pricing") onPricing(event.data.context || {});
       if (event.data?.type === "taurus:agency:ready") {
+        connected = true;
         setReady(true); window.clearTimeout(timer);
-        frame.current?.contentWindow?.postMessage({ type: "taurus:agency:navigate", view: latestView.current }, AGENCY_ORIGIN);
+        frame.current?.contentWindow?.postMessage({ type: "taurus:agency:navigate", datePicker: true, view: latestView.current }, AGENCY_ORIGIN);
+      }
+      if (connected && event.data?.type === "taurus:agency:pick-date" && event.ports.length === 1) {
+        const { value, min, max, required } = event.data;
+        const port = event.ports[0];
+        // The frame supplies only ISO days and constraints. A one-use port scopes
+        // the reply to its originating field, including across iframe reloads.
+        if (reply.current || ![value, min, max].every(v => v === "" || validDay(v)) ||
+            (min && max && min > max) || typeof required !== "boolean") {
+          port.postMessage(null);
+          port.close();
+          return;
+        }
+        reply.current = port;
+        setCalendar({ value, min: min || undefined, max: max || undefined, required });
       }
     }
     window.addEventListener("message", onMessage);
-    return () => { window.clearTimeout(timer); window.removeEventListener("message", onMessage); };
+    return () => {
+      reply.current?.close();
+      reply.current = null;
+      window.clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+    };
   }, [onPricing]);
   useEffect(() => {
-    if (ready) frame.current?.contentWindow?.postMessage({ type: "taurus:agency:navigate", view }, AGENCY_ORIGIN);
+    if (ready) frame.current?.contentWindow?.postMessage({ type: "taurus:agency:navigate", datePicker: true, view }, AGENCY_ORIGIN);
   }, [view, ready]);
+  useEffect(() => { if (reply.current) finishDate(null); }, [view, finishDate]);
   const returnUrl = `https://start.omeryigitler.com/${window.location.hash}`;
   return <div className={styles.legacy}>
     {!ready && <div className={styles.connection} role="status">
@@ -46,6 +77,7 @@ function LegacyAdmin({ view, title, onPricing }: { view: string; title: string; 
       <p>{delayed ? "Complete Gateway sign-in to return to this section." : "Verifying your existing management session."}</p>
       {delayed && <a className={styles.primary} href={`${AGENCY_ORIGIN}/start-gateway.html?return=${encodeURIComponent(returnUrl)}`}>Continue with Gateway <ArrowRight size={16} /></a>}
     </div>}
+    {calendar && <TaurusDateDialog {...calendar} onFinish={finishDate} />}
     <iframe ref={frame} title={`${title} workspace`} src={`${AGENCY_ORIGIN}/workspace.html?embed=agency&view=${initialView.current}`} className={ready ? styles.frame : styles.frameLoading} referrerPolicy="strict-origin" />
   </div>;
 }
@@ -167,6 +199,7 @@ export default function AgencyWorkspace({ section, onNavigate, onClose }: { sect
     start?.setAttribute("inert", "");
     back.current?.focus();
     function key(event: KeyboardEvent) {
+      if (root.current?.querySelector("dialog[open]")) return;
       if (event.key === "Escape" && root.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
       if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); onClose(); }
       if (event.key !== "Tab") return;
@@ -188,7 +221,7 @@ export default function AgencyWorkspace({ section, onNavigate, onClose }: { sect
     </aside>
     <section className={styles.main}>
       <header className={styles.header}><div><span>STARTPAGE / AGENCY</span><h1 id="agency-title"><Icon size={22} />{item.title}</h1><p>{item.description}</p></div><button className={styles.close} onClick={onClose} aria-label="Close agency workspace"><X size={21} /></button></header>
-      {"plugin" in item ? <PricingPlugin context={pricingContext} /> : "view" in item ? <LegacyAdmin view={item.view} title={item.title} onPricing={openPricing} /> : <AgencyPanel key={section} section={section} navigate={onNavigate} onPricing={openPricing} />}
+      {"plugin" in item ? <PricingPlugin context={pricingContext} /> : "view" in item ? <AgencyFrame view={item.view} title={item.title} onPricing={openPricing} /> : <AgencyPanel key={section} section={section} navigate={onNavigate} onPricing={openPricing} />}
     </section>
   </div>, document.body);
 }

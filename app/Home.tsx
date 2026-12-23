@@ -113,7 +113,7 @@ export default function Home() {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [logoMissing, setLogoMissing] = useState(false);
   const [query, setQuery] = useState("");
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState<Date | null>(null);
   const [config, setConfig] = useState<StartpageConfig>(defaultConfig);
   const [canEdit, setCanEdit] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -125,7 +125,7 @@ export default function Home() {
   const wheelLockRef = useRef(0);
   const idleTimerRef = useRef<number | null>(null);
 
-  const greeting = config.greeting?.trim() || greetingForHour(now.getHours());
+  const greeting = config.greeting?.trim() || (now ? greetingForHour(now.getHours()) : "");
 
   const slides = useMemo<FolderSlide[]>(
     () => [
@@ -207,6 +207,22 @@ export default function Home() {
     setWorkspaceOpen(true);
     window.setTimeout(() => searchRef.current?.focus(), 650);
   }
+
+  function openAgent() {
+    setOpenFolderId(null);
+    setQuery("@ ");
+    launchAndFocus();
+    // Update command mode without submitting a command or starting the microphone.
+    window.requestAnimationFrame(() => searchRef.current?.dispatchEvent(new Event("input", { bubbles: true })));
+  }
+
+  useEffect(() => {
+    const target = new URL(window.location.href);
+    if (target.searchParams.get("focus") !== "agent" || target.hash) return;
+    target.searchParams.delete("focus");
+    window.history.replaceState(window.history.state, "", target);
+    openAgent();
+  }, []);
 
   function enterStandby() {
     if (idleTimerRef.current !== null) {
@@ -291,6 +307,7 @@ export default function Home() {
     }
 
     loadState();
+    setNow(new Date());
     const timer = window.setInterval(() => setNow(new Date()), 1000);
 
     const onKey = (event: KeyboardEvent) => {
@@ -452,11 +469,11 @@ export default function Home() {
           <span><strong>Management</strong><small>Edit folders and links</small></span>
           <ArrowUpRight size={17} />
         </Link>
-        <Link href="/yonetim/agent">
+        <button type="button" onClick={openAgent}>
           <Bot size={23} />
-          <span><strong>Taurus Agent</strong><small>omeryigitler.com management assistant</small></span>
+          <span><strong>Taurus Agent</strong><small>Open the command bar</small></span>
           <ArrowUpRight size={17} />
-        </Link>
+        </button>
         <a href="https://omeryigitler.com" target="_blank" rel="noreferrer">
           <Gauge size={23} />
           <span><strong>omeryigitler.com</strong><small>Open main portfolio</small></span>
@@ -477,7 +494,7 @@ export default function Home() {
       <div className="taurusSystemBar" aria-hidden={!launched}>
         <span className="taurusSystemState"><i /> SYS-V8: STARTPAGE ACTIVE</span>
         <b>TAURUS OS</b>
-        <span>{now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+        <span>{now?.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) ?? "--:--"}</span>
       </div>
 
       <section className="centerLogoDock">

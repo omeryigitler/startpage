@@ -111,7 +111,7 @@
  .brandMark img { width: 34px; height: 31px; }
  .brand .brandWord > span { font-size: 9px; margin-top: 4px; }
  .navLabel, .sidebar footer { display: none; }
- .sidebar nav { flex-direction: row; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #FFD70030 transparent; padding-bottom: 5px; }
+ .sidebar nav { flex-direction: row; overflow-x: auto; padding-bottom: 5px; }
  .sidebar nav button { flex: 0 0 auto; padding: 10px 12px; gap: 7px; font-size: 11px; }
  .sidebar nav button svg { width: 15px; height: 15px; }
  .sidebar nav button i { display: none; }
@@ -208,10 +208,9 @@
 .jobActions { display:flex; gap:8px; flex-wrap:wrap; }
 @media (max-width:800px) { .pipelineIntro { flex-direction:column; gap:14px; } .pipelineSteps { grid-template-columns:1fr 1fr; gap:0 15px; } .artifact { padding:16px; } .artifactBar { flex-wrap:wrap; } .conceptSections { grid-template-columns:1fr; } .estimate { flex-direction:column; align-items:flex-start; gap:12px; } .runFooter, .existingDraft { flex-direction:column; align-items:stretch; } .job { flex-direction:column; align-items:stretch; } }
 
-.content { scrollbar-width:thin; scrollbar-color:#665918 #080704; }
-.content::-webkit-scrollbar { width:6px; }
-.content::-webkit-scrollbar-track { background:#080704; }
-.content::-webkit-scrollbar-thumb { background:#665918; border-radius:8px; }
+/* Preserve scrolling on short displays and the horizontal mobile navigation. */
+.sidebar, .sidebar nav, .content { scrollbar-width: none; }
+.sidebar::-webkit-scrollbar, .sidebar nav::-webkit-scrollbar, .content::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 .automationIntro { max-width:740px; color:#b5b4a8; font-size:14px; line-height:1.8; margin:0; }
 .pipelineSteps .currentStep { border-color:#FFD700; color:#f1eedc; }
