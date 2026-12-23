@@ -151,7 +151,7 @@ function AgencyPanel({ section, navigate, onPricing }: { section: AgencySection;
     {error && <div className={styles.notice} role="alert"><p>{error.message}</p>{error.login ? <a className={styles.primary} href={`${AGENCY_ORIGIN}/start-gateway.html?return=${encodeURIComponent(`https://start.omeryigitler.com/#agency/${section}`)}`}>Continue with Gateway <ArrowRight size={15} /></a> : <button onClick={() => { setLoading(true); setError(null); void reload().catch(setError).finally(() => setLoading(false)); }}>Try again <RefreshCw size={14} /></button>}</div>}
     {notice && <p className={styles.saved} role="status"><Check size={15} />{notice}</p>}
     {section === "overview" && <>
-      <div className={styles.intro}><span>ÖMER YİĞİTLER / DIGITAL STUDIO</span><h2>From discovery to delivery.<br /><em>One workspace.</em></h2><p>Research prospects, manage projects and plan the next step.</p><div className={styles.actions}><button className={styles.primary} onClick={() => navigate("sales")}>Open prospects <ArrowRight size={16} /></button><button onClick={() => navigate("world")}><Globe2 size={17} />World view</button></div></div>
+      <div className={styles.intro}><h2>From discovery to delivery</h2><div className={styles.actions}><button className={styles.primary} onClick={() => navigate("sales")}>Open prospects <ArrowRight size={16} /></button><button onClick={() => navigate("world")}><Globe2 size={17} />World view</button></div></div>
       <div className={styles.metrics}>{[["Prospects", records?.prospects.length, "sales"], ["Waiting for Continue", records?.workflows?.filter(flow => flow.state.endsWith("_review")).length || 0, "studio"], ["Ready for your build", records?.workflows?.filter(flow => flow.state === "handoff").length || 0, "studio"]].map(([label, count, target]) => <button key={label} className={styles.metric} onClick={() => navigate(target as AgencySection)}><span>{label}</span><strong>{count ?? "—"}</strong><ArrowRight size={17} /></button>)}</div>
       <p className={styles.caption}>Based on the latest {records?.limit || 50} records. These are not all-time totals.</p>
       <div className={styles.workflow}><div><span>01 / DISCOVER</span><h3>Find the right prospect</h3><p>Choose a region and industry. Discover companies from a public directory with source links.</p></div><div><span>02 / CREATE</span><h3>Move work to the studio</h3><p>Inspect listed websites and prepare private concepts for promising companies.</p></div><div><span>03 / DELIVER</span><h3>From proposal to project</h3><p>Manage proposals, clients and project delivery in this workspace.</p></div></div>
@@ -188,16 +188,19 @@ export default function AgencyWorkspace({ section, onNavigate, onClose }: { sect
   const [pricingContext, setPricingContext] = useState<Record<string, unknown> | null>(null);
   const openPricing = useCallback((context: Record<string, unknown>) => { setPricingContext(context); onNavigate("pricing"); }, [onNavigate]);
   const root = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const item = agencySections.find(entry => entry.id === section)!;
   const Icon = icons[section];
+  useEffect(() => {
+    root.current?.querySelector('nav [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [section]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const start = document.querySelector<HTMLElement>(".taurusStartpage");
     start?.setAttribute("inert", "");
-    back.current?.focus();
+    heading.current?.focus({ preventScroll: true });
     function key(event: KeyboardEvent) {
       if (root.current?.querySelector("dialog[open]")) return;
       if (event.key === "Escape" && root.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
@@ -213,14 +216,21 @@ export default function AgencyWorkspace({ section, onNavigate, onClose }: { sect
     return () => { document.body.style.overflow = previousOverflow; start?.removeAttribute("inert"); document.removeEventListener("keydown", key, true); previous?.focus(); };
   }, [onClose]);
   return createPortal(<div className={styles.workspace} ref={root} role="dialog" aria-modal="true" aria-labelledby="agency-title" lang="en">
+    <button className={styles.brand} onClick={onClose} aria-label="Back to Startpage" title="Back to Startpage">
+      <img src="/taurus-mark.svg" width={32} height={30} alt="" />
+      <span className={styles.brandWord}>TAURUS<small>Agency</small></span>
+      <ArrowDownLeft size={16} aria-hidden="true" />
+    </button>
+    <header className={styles.header}>
+      <h1 id="agency-title" ref={heading} tabIndex={-1}><Icon size={19} aria-hidden="true" />{item.title}</h1>
+      <p>{item.description}</p>
+      <button className={styles.close} onClick={onClose} aria-label="Close agency workspace"><X size={19} /></button>
+    </header>
     <aside className={styles.sidebar}>
-      <button className={styles.brand} ref={back} onClick={onClose}><span className={styles.brandMark}><img src="/taurus-mark.svg" alt="" /></span><span className={styles.brandWord}>TAURUS<span>Startpage / Agency</span></span><ArrowDownLeft size={17} /></button>
-      <span className={styles.navLabel}>WORKSPACE</span>
       <nav aria-label="Agency sections">{agencySections.map(entry => { const EntryIcon = icons[entry.id]; return <button key={entry.id} className={section === entry.id ? styles.active : ""} aria-current={section === entry.id ? "page" : undefined} onClick={() => onNavigate(entry.id)}><EntryIcon size={18} /><span>{entry.title}</span>{section === entry.id && <i />}</button>; })}</nav>
       <footer><span><ShieldCheck size={14} /> Private workspace</span><button onClick={onClose}>Back to Startpage <ArrowDownLeft size={14} /></button></footer>
     </aside>
     <section className={styles.main}>
-      <header className={styles.header}><div><span>STARTPAGE / AGENCY</span><h1 id="agency-title"><Icon size={22} />{item.title}</h1><p>{item.description}</p></div><button className={styles.close} onClick={onClose} aria-label="Close agency workspace"><X size={21} /></button></header>
       {"plugin" in item ? <PricingPlugin context={pricingContext} /> : "view" in item ? <AgencyFrame view={item.view} title={item.title} onPricing={openPricing} /> : <AgencyPanel key={section} section={section} navigate={onNavigate} onPricing={openPricing} />}
     </section>
   </div>, document.body);
