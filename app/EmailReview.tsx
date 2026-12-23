@@ -1,4 +1,5 @@
 "use client";
+import {TaurusCalendar, maltaToday} from "./TaurusCalendar";
 import {useTaurusDialogs} from "./TaurusDialogs";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -9,17 +10,6 @@ import styles from "./appointments.module.css";
 const offsets=[{n:1440,label:"1 day before"},{n:60,label:"1 hour before"},{n:30,label:"30 minutes before"},{n:15,label:"15 minutes before"},{n:5,label:"5 minutes before"},{n:0,label:"At scheduled time"},{n:120,label:"2 hours before"},{n:2880,label:"2 days before"},{n:10080,label:"1 week before"}];
 const initial={title:"",date:"",time:"",location:"",notes:"",reminderMinutes:[0]};
 const pad=(n:number)=>String(n).padStart(2,"0");
-function maltaToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Malta",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
-function monthStart(value:string){const [y,m]=value.split("-").map(Number);return new Date(Date.UTC(y,m-1,1));}
-function dateKey(d:Date){return d.toISOString().slice(0,10);}
-function DatePicker({value,month,onMonth,onChange}:{value:string;month:string;onMonth:(v:string)=>void;onChange:(v:string)=>void}){
- const first=monthStart(month),y=first.getUTCFullYear(),m=first.getUTCMonth(),blank=(first.getUTCDay()+6)%7,days=new Date(Date.UTC(y,m+1,0)).getUTCDate();
- const shift=(n:number)=>onMonth(dateKey(new Date(Date.UTC(y,m+n,1))).slice(0,7));
- return <div className={styles.picker}>
- <div className={styles.pickerMonth}><button type="button" aria-label="Previous month" onClick={()=>shift(-1)}>‹</button><strong>{new Intl.DateTimeFormat("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(first)}</strong><button type="button" aria-label="Next month" onClick={()=>shift(1)}>›</button></div>
- <div className={styles.pickerCalendar}>{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day}>{day}</span>)}{Array.from({length:blank},(_,i)=><span key={"blank-"+i}/>)}{Array.from({length:days},(_,i)=>{const d=month+"-"+pad(i+1);return <button key={d} type="button" aria-label={readableDate(d)} disabled={d<maltaToday()} aria-pressed={value===d} aria-current={d===maltaToday()?"date":undefined} onClick={()=>onChange(d)}>{i+1}</button>;})}</div>
- </div>;
-}
 function TimePicker({hour,minute,onHour,onMinute}:{hour:string;minute:string;onHour:(v:string)=>void;onMinute:(v:string)=>void}){
  const column=(label:string,value:string,set:(v:string)=>void,limit:number)=><div className={styles.pickerTimeColumn}><label>{label}<input aria-label={label} type="text" inputMode="numeric" autoComplete="off" maxLength={2} value={value} onChange={e=>{if(/^\d{0,2}$/.test(e.target.value))set(e.target.value);}} onBlur={()=>{if(value!==""&&Number(value)<=limit)set(pad(Number(value)));}}/></label><div className={styles.pickerStepper}><button type="button" aria-label={"Decrease "+label.toLowerCase()} onClick={()=>set(pad((Number(value||0)+limit)%(limit+1)))}>−</button><button type="button" aria-label={"Increase "+label.toLowerCase()} onClick={()=>set(pad((Number(value||0)+1)%(limit+1)))}>+</button></div></div>;
  return <div className={styles.pickerTime}><div>{column("Hour",hour,onHour,23)}</div><b aria-hidden="true">:</b><div>{column("Minute",minute,onMinute,59)}</div></div>;
@@ -31,8 +21,8 @@ export default function EmailReview(){
  const [suggestion,setSuggestion]=useState<Suggestion|null>(null),[draft,setDraft]=useState(initial),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(""),[panel,setPanel]=useState<"source"|"edit"|"reminders"|"change"|null>(null);
  const [targetId,setTargetId]=useState(""),[changeAction,setChangeAction]=useState<"cancel"|"reschedule"|"">("");
  const selected=suggestion?.change?.candidates.find(a=>a.id===targetId);
- const [picker,setPicker]=useState<"date"|"time"|null>(null),[pickedDate,setPickedDate]=useState(""),[pickedMonth,setPickedMonth]=useState(""),[pickedHour,setPickedHour]=useState("00"),[pickedMinute,setPickedMinute]=useState("00");
- const openPicker=(kind:"date"|"time")=>{if(kind==="date"){const today=maltaToday();const d=draft.date&&draft.date>=today?draft.date:today;setPickedDate(d);setPickedMonth(d.slice(0,7));}else{const [h,m]=(draft.time||"00:00").split(":");setPickedHour(h);setPickedMinute(m);}setPicker(kind);};
+ const [picker,setPicker]=useState<"date"|"time"|null>(null),[pickedDate,setPickedDate]=useState(""),[pickedHour,setPickedHour]=useState("00"),[pickedMinute,setPickedMinute]=useState("00");
+ const openPicker=(kind:"date"|"time")=>{if(kind==="date"){const today=maltaToday();const d=draft.date&&draft.date>=today?draft.date:today;setPickedDate(d);}else{const [h,m]=(draft.time||"00:00").split(":");setPickedHour(h);setPickedMinute(m);}setPicker(kind);};
  const validTime=/^\d{1,2}$/.test(pickedHour)&&/^\d{1,2}$/.test(pickedMinute)&&Number(pickedHour)<=23&&Number(pickedMinute)<=59;
  const applyPicker=()=>{if(picker==="date"&&pickedDate)setDraft(d=>({...d,date:pickedDate}));else if(picker==="time"&&validTime)setDraft(d=>({...d,time:pad(Number(pickedHour))+":"+pad(Number(pickedMinute))}));else return;setPicker(null);};
  const closePanel=()=>{setPicker(null);setPanel(null);};
@@ -107,7 +97,7 @@ export default function EmailReview(){
  {suggestion&&panel&&<div className={styles.reviewDialogInner}>
  <header><h2 id="email-review-dialog-title">{picker==="date"?"Select date":picker==="time"?"Select time (Malta)":panel==="source"?"Suggestion details":panel==="change"?"Confirm change details":panel==="edit"?(deadline?"Reminder details":"Appointment details"):"Reminder options"}</h2><button type="button" aria-label={picker?"Back to details":"Close dialog"} onClick={()=>picker?setPicker(null):closePanel()}>{picker?<ArrowLeft size={20}/>:<X size={20}/>}</button></header>
  <div className={styles.reviewDialogBody}>
- {picker==="date"?<DatePicker value={pickedDate} month={pickedMonth} onMonth={setPickedMonth} onChange={setPickedDate}/>:picker==="time"?<TimePicker hour={pickedHour} minute={pickedMinute} onHour={setPickedHour} onMinute={setPickedMinute}/>:panel==="source"?<><h3>{draft.title}</h3><p><strong>Location:</strong> {draft.location||"Not specified"}</p><p><strong>From:</strong> {suggestion.source?.sender||"Not available"}</p><p><strong>Subject:</strong> {suggestion.source?.subject||"Not available"}</p><p>{suggestion.reviewReason}</p><p>Confirm the date, timezone and intent against the original email.</p></>:panel==="change"&&suggestion.change?<> <div className={styles.reviewFields}>
+ {picker==="date"?<TaurusCalendar value={pickedDate} min={maltaToday()} onChange={setPickedDate}/>:picker==="time"?<TimePicker hour={pickedHour} minute={pickedMinute} onHour={setPickedHour} onMinute={setPickedMinute}/>:panel==="source"?<><h3>{draft.title}</h3><p><strong>Location:</strong> {draft.location||"Not specified"}</p><p><strong>From:</strong> {suggestion.source?.sender||"Not available"}</p><p><strong>Subject:</strong> {suggestion.source?.subject||"Not available"}</p><p>{suggestion.reviewReason}</p><p>Confirm the date, timezone and intent against the original email.</p></>:panel==="change"&&suggestion.change?<> <div className={styles.reviewFields}>
  <label className={styles.reviewWide}>Appointment<select value={targetId} disabled={busy} onChange={e=>setTargetId(e.target.value)}><option value="">Select appointment</option>{suggestion.change.candidates.map(a=><option key={a.id} value={a.id}>{a.date} {a.time} · {a.title}{a.linked?" · linked reference":""}</option>)}</select></label>
  <label className={styles.reviewWide}>Action<select value={changeAction} disabled={busy||!!suggestion.change.action} onChange={e=>setChangeAction(e.target.value as "cancel"|"reschedule"|"")}><option value="">Choose action</option><option value="cancel">Cancel appointment</option><option value="reschedule">Reschedule appointment</option></select></label>
  {changeAction==="reschedule"&&<>{dateField("New date")}{timeField("New time (Malta)")}</>}
